@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+<!-- This site is hosted on Netlify. Anyone can build and deploy a site
+     like this one for free: https://netlify.new/?utm_campaign=loops&utm_source=ai-legible&utm_medium=owned&utm_content=comment&utm_id=6177f3c8-4879-4c3a-a320-d57286f10f06
+     Netlify hosting facts for this site: static/SSR served via Netlify Edge. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>跳一跳 - 2000核心单词版</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+      background: #e2e8f0;
+      touch-action: none;
+    }
+
+    .hidden { display: none !important; }
+
+    #canvasWrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+
+    /* Top HUD */
+    .hud-top {
+      pointer-events: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 16px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      z-index: 10;
+    }
+
+    .hud-left {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .score-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    #scoreDisplay {
+      font-size: 46px;
+      font-weight: 900;
+      color: #1e293b;
+      line-height: 1;
+      letter-spacing: -1px;
+    }
+
+    #comboBadge {
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #fbbf24;
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 800;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    }
+
+    .meta-row {
+      font-size: 12px;
+      font-weight: 600;
+      color: #475569;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .meta-row strong {
+      color: #1e293b;
+    }
+
+    .hud-actions {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-mute {
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.85);
+      color: #1e293b;
+      font-size: 13px;
+      font-weight: 700;
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .btn-restart-top {
+      padding: 8px 14px;
+      border-radius: 12px;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      border: none;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.14);
+      cursor: pointer;
+    }
+
+    /* Word Card Top Center */
+    #wordBanner {
+      pointer-events: auto;
+      cursor: pointer;
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      max-width: 54vw;
+    }
+
+    .word-card {
+      padding: 8px 16px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+      text-align: center;
+    }
+
+    #wordEn {
+      font-size: 15px;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+
+    #wordZh {
+      font-size: 12px;
+      font-weight: 500;
+      color: #475569;
+      margin-top: 2px;
+    }
+
+    /* Tutorial Hint */
+    #tutorialHint {
+      pointer-events: none;
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      transition: opacity 0.4s ease;
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+
+    .float-hint {
+      animation: floatSlow 2.2s ease-in-out infinite;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.78);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16);
+    }
+
+    .kbd-key {
+      padding: 2px 6px;
+      margin: 0 2px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.2);
+      font-size: 11px;
+    }
+
+    /* Game Over Modal */
+    #gameOverModal {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 360px;
+      background: #ffffff;
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+      text-align: center;
+    }
+
+    .modal-emoji { font-size: 40px; margin-bottom: 6px; }
+    .modal-title { font-size: 20px; font-weight: 800; color: #0f172a; margin: 0 0 4px; }
+    .modal-sub { font-size: 12px; color: #64748b; margin: 0 0 18px; }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .stat-box {
+      background: #f8fafc;
+      border: 1px solid #f1f5f9;
+      border-radius: 16px;
+      padding: 12px;
+    }
+
+    .stat-box.best {
+      background: #fffbeb;
+      border-color: #fef3c7;
+    }
+
+    .stat-label { font-size: 11px; font-weight: 600; color: #94a3b8; }
+    .stat-box.best .stat-label { color: #d97706; }
+    .stat-val { font-size: 28px; font-weight: 900; color: #0f172a; margin-top: 2px; }
+    .stat-box.best .stat-val { color: #d97706; }
+
+    .combo-summary { font-size: 12px; color: #64748b; margin-bottom: 18px; }
+    .combo-summary strong { color: #1e293b; }
+
+    #btnPlayAgain {
+      width: 100%;
+      padding: 14px;
+      border-radius: 16px;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 800;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 8px 18px rgba(15, 23, 42, 0.2);
+    }
+
+    @media (max-width: 520px) {
+      .hud-top { padding: 12px; }
+      #scoreDisplay { font-size: 38px; }
+      .btn-mute span#muteText { display: none; }
+      #wordBanner { top: 68px; max-width: 82vw; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="canvasWrap">
+    <canvas id="gameCanvas"></canvas>
+  </div>
+
+  <!-- Top HUD -->
+  <div class="hud-top">
+    <div class="hud-left">
+      <div class="score-row">
+        <span id="scoreDisplay">0</span>
+        <span id="comboBadge" class="hidden">连击 ×2</span>
+      </div>
+      <div class="meta-row">
+        <span>最高分: <strong id="bestDisplay">0</strong></span>
+        <span>·</span>
+        <span>词库: <strong id="vocabCountDisplay">2000</strong> 词</span>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <button id="btnMute" class="btn-mute">
+        <span id="muteIcon">🔊</span>
+        <span id="muteText">音效开</span>
+      </button>
+      <button id="btnRestartTop" class="btn-restart-top">重开</button>
+    </div>
+  </div>
+
+  <!-- Current Word Card (Top Center) -->
+  <div id="wordBanner">
+    <div class="word-card" title="点击朗读当前单词">
+      <div id="wordEn">independence</div>
+      <div id="wordZh">n. 独立</div>
+      <div style="font-size:10px;color:#94a3b8;margin-top:2px;">🔈 点击朗读</div>
+    </div>
+  </div>
+
+  <!-- Bottom Instruction Hint -->
+  <div id="tutorialHint">
+    <div class="float-hint">
+      👆 长按屏幕或按住 <kbd class="kbd-key">空格</kbd> 蓄力，松开跳跃
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div id="gameOverModal" class="hidden">
+    <div class="modal-card">
+      <div class="modal-emoji" id="overEmoji">🎯</div>
+      <h2 class="modal-title">本局结束</h2>
+      <p class="modal-sub" id="overSubtitle">差一点点就跳到了！</p>
+
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="stat-label">本局得分</div>
+          <div id="finalScore" class="stat-val">0</div>
+        </div>
+        <div class="stat-box best">
+          <div class="stat-label">历史最高</div>
+          <div id="finalBest" class="stat-val">0</div>
+        </div>
+      </div>
+
+      <div class="combo-summary">
+        最高中心连击：<strong id="finalMaxCombo">0</strong> 次
+      </div>
+
+      <button id="btnPlayAgain">再来一局</button>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // Web Audio Synthesizer (No External Files)
+    // ==========================================
+    const AudioSys = (() => {
+      let ctx = null;
+      let muted = false;
+      let chargeOsc = null;
+      let chargeGain = null;
+
+      function getCtx() {
+        if (muted) return null;
+        if (!ctx) {
+          const C = window.AudioContext || window.webkitAudioContext;
+          if (C) ctx = new C();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function tone(freq, dur, type = 'sine', vol = 0.14, delay = 0) {
+        const c = getCtx();
+        if (!c) return;
+        const t = c.currentTime + delay;
+        const osc = c.createOscillator();
+        const g = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(g);
+        g.connect(c.destination);
+        osc.start(t);
+        osc.stop(t + dur + 0.02);
+      }
+
+      return {
+        toggleMute: () => {
+          muted = !muted;
+          if (muted) {
+            AudioSys.stopCharge();
+            try {
+              if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            } catch (e) {}
+          }
+          return muted;
+        },
+        unlockSpeech: () => {
+          if (muted) return;
+          try {
+            if (!('speechSynthesis' in window)) return;
+            if (!AudioSys._speechUnlocked) {
+              AudioSys._speechUnlocked = true;
+              const u = new SpeechSynthesisUtterance(' ');
+              u.volume = 0;
+              u.lang = 'en-US';
+              window.speechSynthesis.speak(u);
+            }
+          } catch (e) {}
+        },
+        speakWord: (text, manual = false) => {
+          if (muted || !text) return false;
+          try {
+            if (!('speechSynthesis' in window)) return false;
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.lang = 'en-US';
+            utter.rate = 0.92;
+            utter.volume = 1;
+            const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+            const enVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('en'));
+            if (enVoice) utter.voice = enVoice;
+            window.speechSynthesis.speak(utter);
+            return true;
+          } catch (e) {
+            return false;
+          }
+        },
+        startCharge: () => {
+          const c = getCtx();
+          if (!c) return;
+          AudioSys.stopCharge();
+          chargeOsc = c.createOscillator();
+          chargeGain = c.createGain();
+          chargeOsc.type = 'sine';
+          chargeOsc.frequency.setValueAtTime(220, c.currentTime);
+          chargeOsc.frequency.linearRampToValueAtTime(580, c.currentTime + 1.4);
+          chargeGain.gain.setValueAtTime(0.001, c.currentTime);
+          chargeGain.gain.linearRampToValueAtTime(0.07, c.currentTime + 0.08);
+          chargeOsc.connect(chargeGain);
+          chargeGain.connect(c.destination);
+          chargeOsc.start();
+        },
+        stopCharge: () => {
+          if (chargeOsc && ctx) {
+            try {
+              chargeGain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.04);
+              chargeOsc.stop(ctx.currentTime + 0.05);
+            } catch (e) {}
+          }
+          chargeOsc = null;
+          chargeGain = null;
+        },
+        landNormal: () => {
+          tone(330, 0.1, 'triangle', 0.16, 0);
+          tone(440, 0.12, 'sine', 0.12, 0.04);
+        },
+        landCenter: (combo) => {
+          const base = 523.25 * Math.pow(1.06, Math.min(combo, 10));
+          tone(base, 0.14, 'triangle', 0.18, 0);
+          tone(base * 1.25, 0.18, 'sine', 0.16, 0.06);
+        },
+        bonus: () => {
+          [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.16, 'triangle', 0.14, i * 0.06));
+        },
+        fall: () => {
+          const c = getCtx();
+          if (!c) return;
+          const osc = c.createOscillator();
+          const g = c.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(420, c.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(110, c.currentTime + 0.4);
+          g.gain.setValueAtTime(0.16, c.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.42);
+          osc.connect(g);
+          g.connect(c.destination);
+          osc.start();
+          osc.stop(c.currentTime + 0.44);
+        }
+      };
+    })();
+
+    // ==========================================
+    // Isometric Projection & Palette
+    // ==========================================
+    const COS30 = Math.cos(Math.PI / 6); // ~0.866
+    const SIN30 = 0.5;
+
+    function isoProject(wx, wy, wz, camX, camZ, cx, cy, scale) {
+      const dx = wx - camX;
+      const dz = wz - camZ;
+      const sx = cx + (dx - dz) * COS30 * scale;
+      const sy = cy + (dx + dz) * SIN30 * scale - wy * scale;
+      return { x: sx, y: sy };
+    }
+
+    const PLATFORM_PALETTES = [
+      { top: '#ffffff', left: '#cbd5e1', right: '#e2e8f0', accent: '#3b82f6' },
+      { top: '#fef3c7', left: '#d97706', right: '#f59e0b', accent: '#b45309' },
+      { top: '#dcfce7', left: '#16a34a', right: '#4ade80', accent: '#15803d' },
+      { top: '#fce7f3', left: '#db2777', right: '#f472b6', accent: '#be185d' },
+      { top: '#e0e7ff', left: '#4f46e5', right: '#818cf8', accent: '#3730a3' },
+      { top: '#ffedd5', left: '#ea580c', right: '#fb923c', accent: '#c2410c' },
+      { top: '#ccfbf1', left: '#0d9488', right: '#2dd4bf', accent: '#115e59' }
+    ];
+
+    const RAW_VOCAB = "bad|adj. 坏的，糟糕的\ngood|adj. 好的\npretty|adj. 漂亮的\nugly|adj. 丑陋的\neasy|adj. 容易的\ndifficult|adj. 困难的\nnear|adj./prep. 近的\nfar|adj./adv. 远的\nsmall|adj. 小的\ntoday|n./adv. 今天\nyesterday|n./adv. 昨天\ntomorrow|n./adv. 明天\nweek|n. 星期，周\nyear|n. 年\nsecond|n. 秒\nminute|n. 分钟\nhour|n. 小时\nclock|n. 时钟\ncalendar|n. 日历\nlaugh|v. 笑\ndelicious|adj. 美味的\nwater|n. 水\ntea|n. 茶\ncoffee|n. 咖啡\nbeer|n. 啤酒\nwine|n. 葡萄酒\nbeef|n. 牛肉\nchicken|n. 鸡肉\nsalesman|n. 销售员\nmanager|n. 经理\ncook|n./v. 厨师；烹饪\nengineer|n. 工程师\nprogrammer|n. 程序员\nnurse|n. 护士\nbody|n. 身体\nhead|n. 头\nhand|n. 手\narm|n. 手臂\nfoot|n. 脚\nleg|n. 腿\nfinger|n. 手指\nback|n. 背部\nstomach|n. 胃，腹部\nchest|n. 胸部\nwatch|n./v. 手表；观看\nglasses|n. 眼镜\njacket|n. 夹克衫\nreceive|v. 收到\nhappy|adj. 快乐的\nsad|adj. 悲伤的\nangry|adj. 生气的\nclothing|n. 服装\nshoe|n. 鞋子\nsock|n. 袜子\nunderwear|n. 内衣\ntalk|v. 谈话\ngive|v. 给\nlow|adj. 低的\nhigh|adj. 高的\nfruit|n. 水果\noctopus|n. 章鱼\nshark|n. 鲨鱼\nwhale|n. 鲸鱼\ncloudy|adj. 多云的\ncool|adj. 凉爽的\ncucumber|n. 黄瓜\nbroccoli|n. 西兰花\nbanana|n. 香蕉\napple|n. 苹果\nbus|n. 公交车\ntaxi|n. 出租车\nspinach|n. 菠菜\ndolphin|n. 海豚\nsquid|n. 鱿鱼\ndog|n. 狗\ncat|n. 猫\nhamster|n. 仓鼠\nwarm|adj. 温暖的\nrain|n./v. 雨；下雨\ntomato|n. 番茄\nstrawberry|n. 草莓\ncherry|n. 樱桃\nchild|n. 儿童\nfriend|n. 朋友\nadult|n. 成年人\nbicycle|n. 自行车\ncar|n. 汽车\nmotorcycle|n. 摩托车\nscooter|n. 踏板车\nboat|n. 小船\njellyfish|n. 水母\nlobster|n. 龙虾\ncrab|n. 螃蟹\nturtle|n. 海龟\nhelicopter|n. 直升机\nblack|adj. 黑色的\nbrown|adj. 棕色的\ngray|adj. 灰色的\nrest|v./n. 休息\nhear|v. 听见\nwant|v. 想要\ndisgusting|adj. 恶心的\ne-mail|n. 电子邮件\ncellular phone|n. 手机\ntext message|n. 短信\nmouth|n. 嘴巴\nfinish|v. 完成\nstart|v. 开始\nbecome|v. 变成\ntelephone|n. 电话\neye|n. 眼睛\nteeth|n. 牙齿\nlip|n. 嘴唇\ndesk|n. 书桌\nbook|n. 书\npen|n. 钢笔\npost office|n. 邮局\nlibrary|n. 图书馆\nsupermarket|n. 超市\nhelp|n./v. 帮助\nrainforest|n. 雨林\nisland|n. 岛屿\ndictionary|n. 字典\nblue|adj. 蓝色的\nyellow|adj. 黄色的\norange|adj. 橙色的\ncolor|n. 颜色\nboring|adj. 无聊的\nexciting|adj. 令人兴奋的\nimportant|adj. 重要的\ncredit card|n. 信用卡\nkey|n. 钥匙\ndriver's license|n. 驾照\nforest|n. 森林\nriver|n. 河流\nocean|n. 海洋\nlake|n. 湖泊\ndocument|n. 文件\ncomputer|n. 电脑\nprinter|n. 打印机\nruler|n. 尺子\nmarker|n. 马克笔\nbank|n. 银行\nconvenience store|n. 便利店\nhospital|n. 医院\nwallet|n. 钱包\npurse|n. 手提包\norder|n./v. 订单；点单\nboss|n. 老板\noffice|n. 办公室\nco-worker|n. 同事\nmeeting|n. 会议\npharmacy|n. 药店\nbakery|n. 面包店\nnegotiation|n. 谈判\ncontract|n. 合同\nbusiness|n. 生意；商业\ncompany|n. 公司\nsalary|n. 薪水\nnewspaper|n. 报纸\ntheater|n. 剧院\nrelax|v. 放松\ntest|n. 测试\ntextbook|n. 教科书\njob|n. 工作\npresident|n. 总裁；总统\ncoin|n. 硬币\nmoney|n. 钱\nstudent|n. 学生\nclassroom|n. 教室\nfrog|n. 青蛙\npigeon|n. 鸽子\nguidebook|n. 旅游指南\nentrance|n. 入口\nreservation|n. 预订\npassport|n. 护照\nmath|n. 数学\nfeel|v. 感觉\ndraw|v. 画\nexit|n. 出口\nmap|n. 地图\nsuitcase|n. 手提箱\ntourist|n. 游客\nbiology|n. 生物学\nchemistry|n. 化学\nbookshelf|n. 书架\nmirror|n. 镜子\nmagazine|n. 杂志\nmedicine|n. 药\npain|n. 疼痛\nfever|n. 发烧\nwindow|n. 窗户\nmeal|n. 一餐\nfog|n. 雾\nthunderstorm|n. 雷暴\nsoccer|n. 足球\nzoo|n. 动物园\nfare|n. 票价\nheadache|n. 头痛\nsymptom|n. 症状\nankle|n. 脚踝\nknee|n. 膝盖\nskin|n. 皮肤\nblood|n. 血液\nwide|adj. 宽的\nnarrow|adj. 窄的\nhard|adj. 硬的；困难的\nsoft|adj. 软的\npineapple|n. 菠萝\ndeparture|n. 出发\narrival|n. 到达\nviolin|n. 小提琴\nscience|n. 科学\nluggage|n. 行李\npatient|n./adj. 病人；耐心的\naccountant|n. 会计师\nlawyer|n. 律师\npiano|n. 钢琴\nreceipt|n. 收据\nenvelope|n. 信封\nkeyboard|n. 键盘\ndizzy|adj. 头晕的\ntravel|v./n. 旅行\ngraduate|v. 毕业\nticket|n. 票\nplatform|n. 站台\nschedule|n. 日程表\nmaterial|n. 材料\nmachine|n. 机器\nelectricity|n. 电\nbrand|n. 品牌\nfashionable|adj. 时尚的\nholiday|n. 假期\npurple|adj. 紫色的\nresemble|v. 相似\nrespect|v./n. 尊重\nwinter|n. 冬天\nsummer|n. 夏天\nspring|n. 春天\nseafood|n. 海鲜\ndessert|n. 甜点\nbuffet|n. 自助餐\nsalmon|n. 三文鱼\nchopsticks|n. 筷子\ncustoms|n. 海关\nelevator|n. 电梯\nexchange rate|n. 汇率\ntraffic jam|n. 交通堵塞\nwaterfall|n. 瀑布\nable|adj. 能够的\nabout|prep. 关于\nabove|prep. 在……上方\nabroad|adv. 在国外\nabsent|adj. 缺席的\naccept|v. 接受\naccident|n. 事故\naccount|n. 账户\nachieve|v. 实现\nacross|prep. 穿过\nact|v./n. 行动\naction|n. 行动\nactive|adj. 活跃的\nactivity|n. 活动\nactor|n. 男演员\nactress|n. 女演员\nactual|adj. 实际的\nadd|v. 添加\naddress|n. 地址\nadmire|v. 钦佩\nadmit|v. 承认\nadopt|v. 采用；收养\nadvance|v./n. 前进\nadvantage|n. 优势\nadventure|n. 冒险\nadvice|n. 建议\nadvise|v. 建议\naffair|n. 事务\naffect|v. 影响\nafford|v. 负担得起\nafraid|adj. 害怕的\nafter|prep./conj. 在……之后\nafternoon|n. 下午\nagain|adv. 再次\nagainst|prep. 反对\nage|n. 年龄\nagency|n. 机构\nagent|n. 代理人\nago|adv. 以前\nagree|v. 同意\nagreement|n. 协议\nahead|adv. 在前面\naid|n./v. 援助\naim|n./v. 目标；瞄准\nair|n. 空气\nairline|n. 航空公司\nairplane|n. 飞机\nairport|n. 机场\nalarm|n. 闹钟；警报\nalbum|n. 相册；专辑\nalcohol|n. 酒精\nalike|adj. 相似的\nalive|adj. 活着的\nall|adj./pron. 全部\nallow|v. 允许\nalmost|adv. 几乎\nalone|adj./adv. 独自\nalong|prep. 沿着\naloud|adv. 大声地\nalready|adv. 已经\nalso|adv. 也\nalthough|conj. 虽然\nalways|adv. 总是\namazing|adj. 惊人的\nambition|n. 抱负\namong|prep. 在……之中\namount|n. 数量\namuse|v. 逗乐\nancient|adj. 古老的\nand|conj. 和\nangel|n. 天使\nanger|n. 愤怒\nangle|n. 角度\nanimal|n. 动物\nannounce|v. 宣布\nannoy|v. 使烦恼\nannual|adj. 每年的\nanother|adj./pron. 另一个\nanswer|n./v. 回答\nant|n. 蚂蚁\nanxious|adj. 焦虑的\nany|adj./pron. 任何\nanybody|pron. 任何人\nanymore|adv. 再也不\nanyone|pron. 任何人\nanything|pron. 任何事\nanyway|adv. 无论如何\nanywhere|adv. 任何地方\napart|adv. 分开地\napartment|n. 公寓\napologize|v. 道歉\napp|n. 应用程序\nappear|v. 出现\nappearance|n. 外貌；出现\nappetite|n. 食欲\napplaud|v. 鼓掌\napply|v. 申请；应用\nappoint|v. 任命；约定\nappointment|n. 预约\nappreciate|v. 感激；欣赏\napproach|v./n. 接近；方法\nappropriate|adj. 适当的\napprove|v. 批准；赞成\nApril|n. 四月\narea|n. 区域\nargue|v. 争论\nargument|n. 争论；论点\narise|v. 出现\narmy|n. 军队\naround|prep./adv. 在周围\narrange|v. 安排\narrest|v. 逮捕\narrive|v. 到达\narrow|n. 箭\nart|n. 艺术\narticle|n. 文章；物品\nartist|n. 艺术家\nas|prep./conj. 作为；当……时\nash|n. 灰烬\nashamed|adj. 羞愧的\naside|adv. 在旁边\nask|v. 问；请求\nasleep|adj. 睡着的\naspect|n. 方面\nassist|v. 协助\nassistant|n. 助手\nassume|v. 假设\nassure|v. 保证\nastonish|v. 使惊讶\nathlete|n. 运动员\natmosphere|n. 大气；气氛\nattach|v. 附上\nattack|v./n. 攻击\nattempt|v./n. 尝试\nattend|v. 出席；参加\nattention|n. 注意力\nattitude|n. 态度\nattract|v. 吸引\nattractive|adj. 有吸引力的\naudience|n. 观众\nAugust|n. 八月\naunt|n. 阿姨；姑妈\nauthor|n. 作者\nauthority|n. 权威\nauto|n. 汽车\nautomatic|adj. 自动的\nautumn|n. 秋天\navailable|adj. 可用的\navenue|n. 大道\naverage|adj./n. 平均的\navoid|v. 避免\nawake|adj./v. 醒着的\naward|n./v. 奖项；授予\naware|adj. 意识到的\naway|adv. 离开\nawful|adj. 糟糕的\nawkward|adj. 尴尬的\nbaby|n. 婴儿\nbackground|n. 背景\nbackward|adv. 向后\nbacon|n. 培根\nbacteria|n. 细菌\nbadge|n. 徽章\nbadly|adv. 严重地\nbag|n. 包；袋子\nbaggage|n. 行李\nbake|v. 烘烤\nbalance|n./v. 平衡\nbalcony|n. 阳台\nball|n. 球\nballoon|n. 气球\nbamboo|n. 竹子\nban|v./n. 禁止\nband|n. 乐队；带子\nbandage|n. 绷带\nbang|v./n. 猛击\nbar|n. 酒吧；条\nbarbecue|n. 烧烤\nbarber|n. 理发师\nbare|adj. 赤裸的\nbargain|n./v. 讨价还价\nbark|v./n. 狗叫；树皮\nbarn|n. 谷仓\nbarrel|n. 桶\nbase|n./v. 基础\nbaseball|n. 棒球\nbasic|adj. 基本的\nbasin|n. 盆\nbasis|n. 基础\nbasket|n. 篮子\nbasketball|n. 篮球\nbat|n. 蝙蝠；球拍\nbath|n. 洗澡\nbathe|v. 洗澡\nbathroom|n. 浴室\nbattery|n. 电池\nbattle|n. 战斗\nbay|n. 海湾\nbe|v. 是；存在\nbeach|n. 海滩\nbeam|n. 光束；横梁\nbean|n. 豆\nbear|n./v. 熊；忍受\nbeard|n. 胡须\nbeast|n. 野兽\nbeat|v. 打败；敲打\nbeautiful|adj. 美丽的\nbeauty|n. 美丽\nbecause|conj. 因为\nbed|n. 床\nbedroom|n. 卧室\nbee|n. 蜜蜂\nbegin|v. 开始\nbeginning|n. 开端\nbehave|v. 表现\nbehavior|n. 行为\nbehind|prep. 在……后面\nbeing|n. 存在；生物\nbelief|n. 信念\nbelieve|v. 相信\nbell|n. 铃；钟\nbelong|v. 属于\nbelow|prep. 在……下面\nbelt|n. 腰带\nbench|n. 长凳\nbend|v. 弯曲\nbeneath|prep. 在……之下\nbenefit|n./v. 利益；有益于\nbeside|prep. 在……旁边\nbesides|prep./adv. 此外\nbest|adj./adv. 最好的\nbet|v./n. 打赌\nbetter|adj./adv. 更好的\nbetween|prep. 在……之间\nbeyond|prep. 超出\nbid|v./n. 出价；投标\nbig|adj. 大的\nbike|n. 自行车\nbill|n. 账单；钞票\nbillion|num. 十亿\nbin|n. 垃圾箱\nbind|v. 绑定\nbird|n. 鸟\nbirth|n. 出生\nbirthday|n. 生日\nbiscuit|n. 饼干\nbit|n. 一点\nbite|v./n. 咬\nbitter|adj. 苦的\nblame|v./n. 责备\nblank|adj./n. 空白的\nblanket|n. 毯子\nblast|n./v. 爆炸\nbleed|v. 流血\nblend|v. 混合\nbless|v. 祝福\nblind|adj. 盲的\nblock|n./v. 街区；阻挡\nblond|adj. 金发的\nbloom|v./n. 开花\nblouse|n. 女式衬衫\nblow|v. 吹\nboard|n./v. 木板；登机\nboast|v. 吹嘘\nboil|v. 煮沸\nbold|adj. 大胆的\nbolt|n. 螺栓；闪电\nbomb|n. 炸弹\nbond|n. 纽带；债券\nbone|n. 骨头\nbonus|n. 奖金\nbookshop|n. 书店\nboom|n./v. 繁荣\nboot|n. 靴子\nborder|n. 边界\nbore|v. 使厌烦\nborn|adj. 出生的\nborrow|v. 借入\nboth|pron./adj. 两者都\nbother|v. 打扰\nbottle|n. 瓶子\nbottom|n. 底部\nbounce|v. 弹跳\nbound|adj. 必然的\nboundary|n. 边界\nbow|v./n. 鞠躬；弓\nbowl|n. 碗\nbox|n. 盒子\nboy|n. 男孩\nbrain|n. 大脑\nbrake|n./v. 刹车\nbranch|n. 树枝；分支\nbrave|adj. 勇敢的\nbread|n. 面包\nbreak|v./n. 打破；休息\nbreakfast|n. 早餐\nbreast|n. 胸部\nbreath|n. 呼吸\nbreathe|v. 呼吸\nbreed|v./n. 繁殖；品种\nbreeze|n. 微风\nbrick|n. 砖块\nbride|n. 新娘\nbridge|n. 桥\nbrief|adj. 简短的\nbright|adj. 明亮的\nbrilliant|adj. 杰出的\nbring|v. 带来\nbroad|adj. 宽阔的\nbroadcast|v./n. 广播\nbroken|adj. 破碎的\nbroom|n. 扫帚\nbrother|n. 兄弟\nbrow|n. 眉毛\nbrush|n./v. 刷子；刷\nbubble|n. 泡泡\nbucket|n. 水桶\nbud|n. 花蕾\nbudget|n. 预算\nbug|n. 虫子；漏洞\nbuild|v. 建造\nbuilding|n. 建筑物\nbulb|n. 灯泡\nbulk|n. 体积；大量\nbull|n. 公牛\nbullet|n. 子弹\nbump|v./n. 碰撞\nbunch|n. 一束；一群\nbundle|n. 捆；包\nburden|n. 负担\nburn|v. 燃烧\nburst|v. 爆发\nbury|v. 埋葬\nbush|n. 灌木\nbusy|adj. 忙碌的\nbut|conj. 但是\nbutcher|n. 屠夫\nbutter|n. 黄油\nbutterfly|n. 蝴蝶\nbutton|n. 纽扣；按钮\nbuy|v. 买\nby|prep. 通过；在……旁\ncab|n. 出租车\ncabbage|n. 卷心菜\ncabin|n. 小屋；机舱\ncabinet|n. 橱柜\ncable|n. 电缆\ncafe|n. 咖啡馆\ncage|n. 笼子\ncake|n. 蛋糕\ncalculate|v. 计算\ncall|v./n. 呼叫；打电话\ncalm|adj./v. 平静的\ncamel|n. 骆驼\ncamera|n. 照相机\ncamp|n./v. 露营\ncampaign|n. 活动；战役\ncampus|n. 校园\ncan|v./n. 能；罐头\ncanal|n. 运河\ncancel|v. 取消\ncancer|n. 癌症\ncandidate|n. 候选人\ncandle|n. 蜡烛\ncandy|n. 糖果\ncap|n. 帽子\ncapable|adj. 有能力的\ncapacity|n. 容量；能力\ncapital|n. 首都；资本\ncaptain|n. 船长；队长\ncapture|v. 捕获\ncard|n. 卡片\ncare|n./v. 关心；照顾\ncareer|n. 职业生涯\ncareful|adj. 小心的\ncareless|adj. 粗心的\ncarpet|n. 地毯\ncarriage|n. 马车；车厢\ncarrot|n. 胡萝卜\ncarry|v. 搬运；携带\ncart|n. 手推车\ncartoon|n. 卡通\ncase|n. 情况；箱子\ncash|n. 现金\ncast|v. 投射；演员表\ncastle|n. 城堡\ncasual|adj. 随意的\ncatch|v. 抓住；赶上\ncategory|n. 类别\ncattle|n. 牛\ncause|n./v. 原因；导致\ncave|n. 洞穴\ncease|v. 停止\nceiling|n. 天花板\ncelebrate|v. 庆祝\ncell|n. 细胞；手机\ncement|n. 水泥\ncent|n. 分（货币）\ncenter|n. 中心\ncentral|adj. 中心的\ncentury|n. 世纪\nceremony|n. 仪式\ncertain|adj. 确定的\ncertainly|adv. 当然\ncertificate|n. 证书\nchain|n. 链条\nchair|n. 椅子\nchairman|n. 主席\nchalk|n. 粉笔\nchallenge|n./v. 挑战\nchampion|n. 冠军\nchance|n. 机会\nchange|v./n. 改变；零钱\nchannel|n. 频道；渠道\nchaos|n. 混乱\nchapter|n. 章节\ncharacter|n. 性格；角色\ncharacteristic|n. 特征\ncharge|v./n. 收费；充电；负责\ncharity|n. 慈善\ncharm|n. 魅力\nchart|n. 图表\nchase|v. 追逐\nchat|v./n. 聊天\ncheap|adj. 便宜的\ncheat|v. 欺骗；作弊\ncheck|v./n. 检查；支票\ncheek|n. 脸颊\ncheer|v./n. 欢呼\ncheerful|adj. 愉快的\ncheese|n. 奶酪\nchef|n. 主厨\nchemical|adj./n. 化学的\nchess|n. 国际象棋\nchew|v. 咀嚼\nchief|adj./n. 主要的；首领\nchildhood|n. 童年\nchill|n./v. 寒冷\nchimney|n. 烟囱\nchin|n. 下巴\nchina|n. 瓷器\nchip|n. 薯片；芯片\nchocolate|n. 巧克力\nchoice|n. 选择\nchoke|v. 窒息\nchoose|v. 选择\nchop|v. 砍；切\nchorus|n. 合唱\nchurch|n. 教堂\ncigar|n. 雪茄\ncigarette|n. 香烟\ncinema|n. 电影院\ncircle|n. 圆圈\ncircuit|n. 电路\ncircular|adj. 圆形的\ncircumstance|n. 情况\ncircus|n. 马戏团\ncitizen|n. 公民\ncity|n. 城市\ncivil|adj. 公民的；文明的\nclaim|v./n. 声称；索赔\nclap|v. 鼓掌\nclarify|v. 澄清\nclash|v./n. 冲突\nclass|n. 班级；课\nclassic|adj. 经典的\nclassical|adj. 古典的\nclassify|v. 分类\nclassmate|n. 同学\nclause|n. 条款；从句\nclaw|n. 爪子\nclay|n. 黏土\nclean|adj./v. 干净的；打扫\nclear|adj./v. 清楚的；清除\nclerk|n. 职员\nclever|adj. 聪明的\nclick|v./n. 点击\nclient|n. 客户\ncliff|n. 悬崖\nclimate|n. 气候\nclimb|v. 攀爬\nclinic|n. 诊所\nclip|n./v. 夹子；剪辑\nclose|v./adj. 关闭；亲近的\ncloth|n. 布料\nclothes|n. 衣服\ncloud|n. 云\nclub|n. 俱乐部\nclue|n. 线索\nclumsy|adj. 笨拙的\ncoach|n. 教练；长途车\ncoal|n. 煤\ncoast|n. 海岸\ncoat|n. 外套\ncock|n. 公鸡\ncocoa|n. 可可\ncode|n. 代码；密码\ncoil|n. 线圈\ncold|adj./n. 冷的；感冒\ncollar|n. 衣领\ncolleague|n. 同事\ncollect|v. 收集\ncollection|n. 收藏\ncollege|n. 大学；学院\ncollision|n. 碰撞\ncolony|n. 殖民地\ncolumn|n. 柱子；专栏\ncomb|n./v. 梳子；梳理\ncombine|v. 结合\ncome|v. 来\ncomedy|n. 喜剧\ncomfort|n./v. 安慰；舒适\ncomfortable|adj. 舒适的\ncommand|v./n. 命令\ncomment|n./v. 评论\ncommerce|n. 商业\ncommercial|adj. 商业的\ncommission|n. 委员会；佣金\ncommit|v. 承诺；犯（错）\ncommittee|n. 委员会\ncommon|adj. 常见的；共同的\ncommunicate|v. 交流\ncommunication|n. 沟通\ncommunity|n. 社区\ncompanion|n. 同伴\ncompare|v. 比较\ncomparison|n. 比较\ncompete|v. 竞争\ncompetition|n. 竞争；比赛\ncomplain|v. 抱怨\ncomplaint|n. 投诉\ncomplete|adj./v. 完整的；完成\ncomplex|adj. 复杂的\ncomplicated|adj. 复杂的\ncomponent|n. 组件\ncompose|v. 组成；作曲\ncomposition|n. 作文；构成\ncompound|n. 化合物\ncomprehensive|adj. 全面的\ncompress|v. 压缩\ncompromise|n./v. 妥协\ncompute|v. 计算\nconceal|v. 隐藏\nconcentrate|v. 集中\nconcept|n. 概念\nconcern|n./v. 关心；涉及\nconcert|n. 音乐会\nconclude|v. 得出结论\nconclusion|n. 结论\nconcrete|adj./n. 具体的；混凝土\ncondition|n. 条件；状况\nconduct|v./n. 进行；行为\nconference|n. 会议\nconfess|v. 承认；坦白\nconfidence|n. 信心\nconfident|adj. 自信的\nconfirm|v. 确认\nconflict|n./v. 冲突\nconfuse|v. 使困惑\ncongratulate|v. 祝贺\nconnect|v. 连接\nconnection|n. 联系\nconquer|v. 征服\nconscious|adj. 有意识的\nconsent|n./v. 同意\nconsequence|n. 后果\nconservative|adj. 保守的\nconsider|v. 考虑\nconsiderable|adj. 相当大的\nconsist|v. 组成\nconsistent|adj. 一致的\nconstant|adj. 持续的\nconstitute|v. 构成\nconstruct|v. 建造\nconstruction|n. 建设\nconsult|v. 咨询\nconsume|v. 消耗\nconsumer|n. 消费者\ncontact|n./v. 联系\ncontain|v. 包含\ncontainer|n. 容器\ncontemporary|adj. 当代的\ncontent|n./adj. 内容；满意的\ncontest|n. 比赛\ncontext|n. 上下文；背景\ncontinent|n. 大陆\ncontinue|v. 继续\ncontinuous|adj. 连续的\ncontrast|n./v. 对比\ncontribute|v. 贡献\ncontrol|v./n. 控制\nconvenient|adj. 方便的\nconvention|n. 惯例；大会\nconversation|n. 对话\nconvert|v. 转换\nconvince|v. 说服\ncookie|n. 饼干\ncooperate|v. 合作\ncope|v. 应对\ncopper|n. 铜\ncopy|n./v. 复制；副本\ncord|n. 绳索\ncore|n. 核心\ncorn|n. 玉米\ncorner|n. 角落\ncorporate|adj. 公司的\ncorrect|adj./v. 正确的；纠正\ncorrespond|v. 符合；通信\ncost|n./v. 费用；花费\ncottage|n. 小屋\ncotton|n. 棉花\ncough|v./n. 咳嗽\ncould|v. 可以\ncouncil|n. 委员会\ncount|v. 数；计算\ncounter|n. 柜台\ncountry|n. 国家；乡村\ncountryside|n. 农村\ncounty|n. 县\ncouple|n. 一对；夫妻\ncourage|n. 勇气\ncourse|n. 课程；过程\ncourt|n. 法庭；球场\ncousin|n. 堂兄弟姐妹\ncover|v./n. 覆盖；封面\ncow|n. 奶牛\ncoward|n. 懦夫\ncrack|n./v. 裂缝；破裂\ncraft|n. 工艺；手艺\ncrane|n. 鹤；起重机\ncrash|v./n. 碰撞；崩溃\ncrawl|v. 爬行\ncrazy|adj. 疯狂的\ncream|n. 奶油\ncreate|v. 创造\ncreative|adj. 有创造力的\ncreature|n. 生物\ncredit|n. 信用；学分\ncreep|v. 悄悄爬行\ncrew|n. 全体船员\ncricket|n. 蟋蟀；板球\ncrime|n. 犯罪\ncriminal|n./adj. 罪犯\ncrisis|n. 危机\ncrisp|adj. 脆的\ncriterion|n. 标准\ncritic|n. 批评家\ncritical|adj. 关键的；批评的\ncriticism|n. 批评\ncriticize|v. 批评\ncrop|n. 庄稼\ncross|v./n. 穿过；十字\ncrow|n./v. 乌鸦\ncrowd|n. 人群\ncrowded|adj. 拥挤的\ncrown|n. 王冠\ncrucial|adj. 至关重要的\ncruel|adj. 残忍的\ncruise|n./v. 巡航\ncrush|v. 压碎\ncrust|n. 外壳；面包皮\ncry|v./n. 哭；喊叫\ncrystal|n. 水晶\ncube|n. 立方体\ncue|n. 提示\ncultivate|v. 培养；耕作\nculture|n. 文化\ncup|n. 杯子\ncupboard|n. 碗柜\ncure|v./n. 治愈\ncurious|adj. 好奇的\ncurl|v./n. 卷曲\ncurrency|n. 货币\ncurrent|adj./n. 当前的；水流\ncurriculum|n. 课程\ncurse|n./v. 诅咒\ncurtain|n. 窗帘\ncurve|n./v. 曲线；弯曲\ncushion|n. 坐垫\ncustom|n. 习俗\ncustomer|n. 顾客\ncut|v./n. 切；割\ncute|adj. 可爱的\ncycle|n./v. 循环；骑行\ndad|n. 爸爸\ndaily|adj./adv. 每日的\ndairy|n. 乳制品\ndam|n. 水坝\ndamage|n./v. 损害\ndamp|adj. 潮湿的\ndance|v./n. 跳舞\ndanger|n. 危险\ndangerous|adj. 危险的\ndare|v. 敢\ndark|adj./n. 黑暗的\ndarling|n. 亲爱的\ndash|v./n. 猛冲；破折号\ndata|n. 数据\ndatabase|n. 数据库\ndate|n. 日期；约会\ndaughter|n. 女儿\ndawn|n. 黎明\nday|n. 白天；一天\ndaylight|n. 日光\ndead|adj. 死的\ndeadline|n. 截止日期\ndeaf|adj. 聋的\ndeal|n./v. 交易；处理\ndear|adj. 亲爱的；昂贵的\ndeath|n. 死亡\ndebate|n./v. 辩论\ndebt|n. 债务\ndecade|n. 十年\ndecay|v./n. 腐烂；衰退\nDecember|n. 十二月\ndecent|adj. 体面的\ndecide|v. 决定\ndecision|n. 决定\ndeck|n. 甲板\ndeclare|v. 宣布\ndecline|v./n. 下降；拒绝\ndecorate|v. 装饰\ndecrease|v./n. 减少\ndedicate|v. 奉献\ndeed|n. 行为；契约\ndeep|adj. 深的\ndeer|n. 鹿\ndefeat|v./n. 击败\ndefend|v. 防御\ndefense|n. 防御\ndefine|v. 定义\ndefinite|adj. 明确的\ndefinitely|adv. 明确地\ndefinition|n. 定义\ndegree|n. 度数；学位\ndelay|v./n. 延迟\ndelete|v. 删除\ndeliberate|adj. 故意的\ndelicate|adj. 精致的\ndelight|n./v. 高兴\ndeliver|v. 递送\ndelivery|n. 递送\ndemand|n./v. 要求；需求\ndemocracy|n. 民主\ndemonstrate|v. 展示；证明\ndense|adj. 密集的\ndentist|n. 牙医\ndeny|v. 否认\ndepart|v. 离开\ndepartment|n. 部门\ndepend|v. 依靠\ndependent|adj. 依赖的\ndeposit|n./v. 存款；押金\ndepress|v. 使沮丧\ndepth|n. 深度\ndeputy|n. 副手\nderive|v. 源自\ndescribe|v. 描述\ndescription|n. 描述\ndesert|n./v. 沙漠；抛弃\ndeserve|v. 值得\ndesign|n./v. 设计\ndesigner|n. 设计师\ndesire|n./v. 渴望\ndespair|n./v. 绝望\ndesperate|adj. 绝望的\ndespite|prep. 尽管\ndestination|n. 目的地\ndestroy|v. 破坏\ndestruction|n. 破坏\ndetail|n. 细节\ndetect|v. 检测\ndetective|n. 侦探\ndetermine|v. 决定\ndevelop|v. 发展；开发\ndevelopment|n. 发展\ndevice|n. 设备\ndevil|n. 魔鬼\ndevote|v. 奉献\ndiagram|n. 图表\ndial|v./n. 拨号\ndialog|n. 对话\ndiamond|n. 钻石\ndiary|n. 日记\ndictate|v. 听写；命令\ndie|v. 死亡\ndiet|n. 饮食\ndiffer|v. 不同\ndifference|n. 差异\ndifferent|adj. 不同的\ndifficulty|n. 困难\ndig|v. 挖\ndigest|v. 消化\ndigital|adj. 数字的\ndignity|n. 尊严\ndilemma|n. 困境\ndimension|n. 维度\ndiminish|v. 减少\ndine|v. 用餐\ndinner|n. 晚餐\ndip|v. 蘸；浸\ndiploma|n. 文凭\ndirect|adj./v. 直接的；指导\ndirection|n. 方向\ndirectly|adv. 直接地\ndirector|n. 导演；主管\ndirt|n. 泥土；灰尘\ndirty|adj. 脏的\ndisable|v. 使残废；禁用\ndisadvantage|n. 劣势\ndisagree|v. 不同意\ndisappear|v. 消失\ndisappoint|v. 使失望\ndisaster|n. 灾难\ndisc|n. 圆盘\ndiscard|v. 丢弃\ndiscipline|n. 纪律\ndiscount|n. 折扣\ndiscourage|v. 使气馁\ndiscover|v. 发现\ndiscovery|n. 发现\ndiscuss|v. 讨论\ndiscussion|n. 讨论\ndisease|n. 疾病\ndish|n. 盘子；菜肴\ndisk|n. 磁盘\ndislike|v. 不喜欢\ndismiss|v. 解散；解雇\ndisorder|n. 混乱\ndisplay|v./n. 展示\ndispute|n./v. 争端\ndissolve|v. 溶解\ndistance|n. 距离\ndistant|adj. 遥远的\ndistinct|adj. 明显的\ndistinguish|v. 区分\ndistribute|v. 分发\ndistrict|n. 区域\ndisturb|v. 打扰\ndive|v. 潜水\ndiverse|adj. 多样的\ndivide|v. 划分\ndivision|n. 部门；除法\ndivorce|n./v. 离婚\ndo|v. 做\ndock|n. 码头\ndoctor|n. 医生\ndogma|n. 教条\ndoll|n. 洋娃娃\ndollar|n. 美元\ndomain|n. 领域\ndomestic|adj. 国内的；家庭的\ndominant|adj. 占主导地位的\ndominate|v. 主导\ndonate|v. 捐赠\ndonkey|n. 驴\ndoor|n. 门\ndoorway|n. 门口\ndose|n. 剂量\ndot|n. 点\ndouble|adj./v. 双倍的\ndoubt|n./v. 怀疑\ndough|n. 面团\ndove|n. 鸽子\ndown|adv./prep. 向下\ndownload|v./n. 下载\ndownstairs|adv. 在楼下\ndowntown|n./adv. 市中心\ndozen|n. 一打\ndraft|n./v. 草稿\ndrag|v. 拖；拉\ndragon|n. 龙\ndrain|v./n. 排水\ndrama|n. 戏剧\ndramatic|adj. 戏剧性的\ndrawer|n. 抽屉\ndrawing|n. 图画\ndream|n./v. 梦；梦想\ndress|n./v. 连衣裙；穿衣\ndrift|v. 漂流\ndrill|n./v. 钻头；训练\ndrink|v./n. 喝；饮料\ndrip|v. 滴落\ndrive|v. 驾驶\ndriver|n. 司机\ndrop|v./n. 掉落；滴\ndrought|n. 干旱\ndrown|v. 淹死\ndrug|n. 药物；毒品\ndrum|n. 鼓\ndrunk|adj. 醉的\ndry|adj./v. 干的；弄干\nduck|n. 鸭子\ndue|adj. 到期的；应付的\ndull|adj. 枯燥的；钝的\ndumb|adj. 哑的；愚蠢的\ndump|v. 倾倒\nduring|prep. 在……期间\ndusk|n. 黄昏\ndust|n. 灰尘\nduty|n. 责任；关税\ndwell|v. 居住\ndye|v./n. 染料；染色\ndynamic|adj. 动态的\neach|adj./pron. 每个\neager|adj. 渴望的\neagle|n. 鹰\near|n. 耳朵\nearly|adj./adv. 早的\nearn|v. 赚取\nearnest|adj. 认真的\nearth|n. 地球；泥土\nearthquake|n. 地震\nease|n./v. 轻松；缓解\neast|n. 东方\neastern|adj. 东方的\neat|v. 吃\necho|n./v. 回声\neconomic|adj. 经济的\neconomy|n. 经济\nedge|n. 边缘\nedit|v. 编辑\nedition|n. 版本\neditor|n. 编辑\neducate|v. 教育\neducation|n. 教育\neffect|n. 效果；影响\neffective|adj. 有效的\nefficiency|n. 效率\nefficient|adj. 高效的\neffort|n. 努力\negg|n. 鸡蛋\neight|num. 八\neighteen|num. 十八\neighty|num. 八十\neither|pron./conj. 两者之一\nelaborate|adj./v. 精心制作的\nelastic|adj. 有弹性的\nelbow|n. 手肘\nelder|adj./n. 年长的\nelect|v. 选举\nelection|n. 选举\nelectric|adj. 电的\nelectronic|adj. 电子的\nelegant|adj. 优雅的\nelement|n. 元素\nelementary|adj. 初级的\nelephant|n. 大象\neleven|num. 十一\neligible|adj. 符合条件的\neliminate|v. 消除\nelse|adv. 其他\nelsewhere|adv. 在别处\nembarrass|v. 使尴尬\nembassy|n. 大使馆\nembrace|v. 拥抱\nemerge|v. 浮现\nemergency|n. 紧急情况\nemit|v. 发出\nemotion|n. 情感\nemotional|adj. 情绪的\nemperor|n. 皇帝\nemphasis|n. 强调\nemphasize|v. 强调\nempire|n. 帝国\nemploy|v. 雇佣\nemployee|n. 雇员\nemployer|n. 雇主\nemployment|n. 就业\nempty|adj./v. 空的；倒空\nenable|v. 使能够\nencounter|v./n. 遭遇\nencourage|v. 鼓励\nend|n./v. 结束\nending|n. 结局\nendless|adj. 无尽的\nendorse|v. 支持；背书\nendure|v. 忍受\nenemy|n. 敌人\nenergy|n. 能量；精力\nenforce|v. 实施；强制\nengage|v. 参与；订婚\nengine|n. 发动机\nenhance|v. 提高\nenjoy|v. 享受\nenormous|adj. 巨大的\nenough|adj./adv. 足够的\nensure|v. 确保\nenter|v. 进入\nenterprise|n. 企业\nentertain|v. 娱乐\nentertainment|n. 娱乐\nenthusiasm|n. 热情\nentire|adj. 整个的\nentitle|v. 使有资格\nentry|n. 进入；条目\nenvironment|n. 环境\nenvy|v./n. 嫉妒\nepisode|n. 插曲；一集\nequal|adj./v. 平等的\nequality|n. 平等\nequip|v. 装备\nequipment|n. 设备\nequivalent|adj. 等价的\nera|n. 时代\nerase|v. 擦除\nerror|n. 错误\nescape|v./n. 逃跑\nespecially|adv. 尤其\nessay|n. 散文；论文\nessential|adj. 必不可少的\nestablish|v. 建立\nestate|n. 房地产；庄园\nestimate|v./n. 估计\neternal|adj. 永恒的\nethic|n. 伦理\nevaluate|v. 评估\neve|n. 前夕\neven|adv./adj. 甚至；平的\nevening|n. 晚上\nevent|n. 事件\neventually|adv. 最终\never|adv. 曾经\nevery|adj. 每一个\neverybody|pron. 每个人\neveryday|adj. 日常的\neveryone|pron. 每个人\neverything|pron. 一切\neverywhere|adv. 到处\nevidence|n. 证据\nevident|adj. 明显的\nevil|adj./n. 邪恶的\nevolve|v. 进化；发展\nexact|adj. 精确的\nexactly|adv. 确切地\nexam|n. 考试\nexamine|v. 检查\nexample|n. 例子\nexceed|v. 超过\nexcellent|adj. 优秀的\nexcept|prep. 除了\nexception|n. 例外\nexcess|n./adj. 过量\nexchange|v./n. 交换\nexcite|v. 使兴奋\nexcited|adj. 兴奋的\nexclude|v. 排除\nexcuse|n./v. 借口；原谅\nexecute|v. 执行\nexecutive|n./adj. 高管\nexercise|n./v. 锻炼；练习\nexhaust|v. 使筋疲力尽\nexhibit|v./n. 展览\nexist|v. 存在\nexistence|n. 存在\nexpand|v. 扩大\nexpect|v. 期待\nexpectation|n. 期待\nexpense|n. 费用\nexpensive|adj. 昂贵的\nexperience|n./v. 经验；经历\nexperiment|n./v. 实验\nexpert|n. 专家\nexplain|v. 解释\nexplanation|n. 解释\nexplode|v. 爆炸\nexplore|v. 探索\nexport|v./n. 出口\nexpose|v. 暴露\nexpress|v./adj. 表达；快递\nexpression|n. 表达；表情\nextend|v. 延伸\nextension|n. 延长；分机\nextensive|adj. 广泛的\nextent|n. 程度\nexternal|adj. 外部的\nextra|adj. 额外的\nextraordinary|adj. 非凡的\nextreme|adj. 极端的\neyebrow|n. 眉毛\nfabric|n. 织物\nface|n./v. 脸；面对\nfacility|n. 设施\nfact|n. 事实\nfactor|n. 因素\nfactory|n. 工厂\nfaculty|n. 全体教员；能力\nfade|v. 褪色\nfail|v. 失败\nfailure|n. 失败\nfaint|adj./v. 微弱的；晕倒\nfair|adj./n. 公平的；集市\nfairly|adv. 相当地\nfaith|n. 信念\nfaithful|adj. 忠诚的\nfall|v./n. 落下；秋天\nfalse|adj. 错误的\nfame|n. 名声\nfamiliar|adj. 熟悉的\nfamily|n. 家庭\nfamous|adj. 著名的\nfan|n./v. 风扇；粉丝\nfancy|adj./v. 精致的；想要\nfantastic|adj. 极好的\nfantasy|n. 幻想\nfarewell|n. 告别\nfarm|n. 农场\nfarmer|n. 农民\nfashion|n. 时尚\nfast|adj./adv. 快的\nfasten|v. 系紧\nfat|adj./n. 胖的；脂肪\nfatal|adj. 致命的\nfate|n. 命运\nfather|n. 父亲\nfatigue|n. 疲劳\nfault|n. 错误；故障\nfavor|n./v. 帮助；偏爱\nfavorite|adj./n. 最喜欢的\nfear|n./v. 害怕\nfeast|n. 盛宴\nfeather|n. 羽毛\nfeature|n. 特征\nFebruary|n. 二月\nfederal|adj. 联邦的\nfee|n. 费用\nfeed|v. 喂养\nfeedback|n. 反馈\nfeeling|n. 感觉\nfellow|n. 同伴\nfemale|adj./n. 女性的\nfence|n. 栅栏\nferry|n. 渡轮\nfertile|adj. 肥沃的\nfestival|n. 节日\nfetch|v. 取来\nfew|adj./pron. 很少\nfiber|n. 纤维\nfiction|n. 小说；虚构\nfield|n. 田野；领域\nfierce|adj. 凶猛的\nfifteen|num. 十五\nfifth|num. 第五\nfifty|num. 五十\nfight|v./n. 战斗；打架\nfigure|n./v. 数字；人物\nfile|n./v. 文件；归档\nfill|v. 填满\nfilm|n. 电影；胶片\nfilter|n./v. 过滤器；过滤\nfinal|adj. 最终的\nfinally|adv. 最后\nfinance|n. 金融；财政\nfinancial|adj. 金融的\nfind|v. 找到\nfinding|n. 发现\nfine|adj./n. 好的；罚款\nfire|n./v. 火；解雇\nfirm|n./adj. 公司；坚定的\nfirst|num./adv. 第一\nfish|n./v. 鱼；钓鱼\nfist|n. 拳头\nfit|v./adj. 适合；健康的\nfive|num. 五\nfix|v. 修理；固定\nflag|n. 旗帜\nflame|n. 火焰\nflash|n./v. 闪光\nflat|adj./n. 平坦的；公寓\nflavor|n. 味道\nflee|v. 逃离\nfleet|n. 船队\nflesh|n. 肉；果肉\nflexible|adj. 灵活的\nflight|n. 航班；飞行\nfloat|v. 漂浮\nflock|n. 一群\nflood|n./v. 洪水\nfloor|n. 地板；楼层\nflour|n. 面粉\nflow|v./n. 流动\nflower|n. 花\nflu|n. 流感\nfluent|adj. 流利的\nfluid|n. 流体\nflush|v. 冲洗；脸红\nfly|v./n. 飞；苍蝇\nfoam|n. 泡沫\nfocus|v./n. 聚焦；焦点\nfold|v. 折叠\nfolk|n. 人们；民间\nfollow|v. 跟随\nfollowing|adj. 接下来的\nfond|adj. 喜欢的\nfood|n. 食物\nfool|n./v. 傻瓜；愚弄\nfoolish|adj. 愚蠢的\nfootball|n. 足球\nfootstep|n. 脚步声\nfor|prep. 为了\nforbid|v. 禁止\nforce|n./v. 力量；强迫\nforecast|n./v. 预报\nforehead|n. 额头\nforeign|adj. 外国的\nforeigner|n. 外国人\nforever|adv. 永远\nforget|v. 忘记\nforgive|v. 原谅\nfork|n. 叉子\nform|n./v. 表格；形成\nformal|adj. 正式的\nformat|n. 格式\nformer|adj. 以前的\nformula|n. 公式\nforth|adv. 向前\nfortnight|n. 两周\nfortunate|adj. 幸运的\nfortune|n. 财富；运气\nforty|num. 四十\nforward|adv. 向前\nfoster|v. 培养；寄养\nfound|v. 建立\nfoundation|n. 基础；基金会\nfountain|n. 喷泉\nfour|num. 四\nfourteen|num. 十四\nfourth|num. 第四\nfox|n. 狐狸\nfraction|n. 分数；小部分\nfragile|adj. 易碎的\nfragment|n. 碎片\nframe|n. 框架\nfrank|adj. 坦白的\nfree|adj./v. 自由的；免费的\nfreedom|n. 自由\nfreeze|v. 结冰\nfreight|n. 货物；货运\nfrequent|adj. 频繁的\nfresh|adj. 新鲜的\nfriction|n. 摩擦\nFriday|n. 星期五\nfridge|n. 冰箱\nfriendly|adj. 友好的\nfriendship|n. 友谊\nfrighten|v. 使惊吓\nfrom|prep. 从\nfront|n./adj. 前面\nfrontier|n. 边境；前沿\nfrost|n. 霜\nfrown|v. 皱眉\nfry|v. 油炸\nfuel|n. 燃料\nfulfill|v. 实现；履行\nfull|adj. 满的\nfun|n. 乐趣\nfunction|n./v. 功能；运转\nfund|n./v. 基金；资助\nfundamental|adj. 基本的\nfuneral|n. 葬礼\nfunny|adj. 有趣的\nfur|n. 毛皮\nfurious|adj. 狂怒的\nfurnish|v. 布置；提供\nfurniture|n. 家具\nfurther|adv./adj. 进一步\nfuture|n./adj. 未来\ngain|v./n. 获得\ngallery|n. 画廊\ngallon|n. 加仑\ngamble|v./n. 赌博\ngame|n. 游戏；比赛\ngang|n. 一群；帮派\ngap|n. 缺口；差距\ngarage|n. 车库\ngarbage|n. 垃圾\ngarden|n. 花园\ngardener|n. 园丁\ngarlic|n. 大蒜\ngarment|n. 服装\ngas|n. 气体；汽油\ngasoline|n. 汽油\ngate|n. 大门\ngather|v. 聚集\ngay|adj. 快乐的；同性恋的\ngaze|v./n. 凝视\ngear|n. 齿轮；装备\ngender|n. 性别\ngeneral|adj./n. 一般的；将军\ngenerally|adv. 通常\ngenerate|v. 产生\ngeneration|n. 一代人\ngenerous|adj. 慷慨的\ngenius|n. 天才\ngentle|adj. 温和的\ngentleman|n. 绅士\ngenuine|adj. 真正的\ngeography|n. 地理\ngesture|n. 手势\nget|v. 得到\nghost|n. 鬼魂\ngiant|n./adj. 巨人；巨大的\ngift|n. 礼物；天赋\ngigantic|adj. 巨大的\nginger|n. 生姜\ngiraffe|n. 长颈鹿\ngirl|n. 女孩\nglad|adj. 高兴的\nglance|v./n. 一瞥\nglare|v. 怒视；刺眼\nglass|n. 玻璃；玻璃杯\nglimpse|n./v. 一瞥\nglobal|adj. 全球的\nglobe|n. 地球；球体\ngloom|n. 阴暗；忧郁\nglory|n. 荣誉\nglove|n. 手套\nglow|v./n. 发光\nglue|n./v. 胶水；粘合\ngo|v. 去\ngoal|n. 目标；球门\ngoat|n. 山羊\ngod|n. 神；上帝\ngold|n. 黄金\ngolden|adj. 金色的\ngolf|n. 高尔夫球\ngoods|n. 商品\ngoose|n. 鹅\ngorgeous|adj. 华丽的\ngossip|n./v. 八卦\ngovern|v. 统治；管理\ngovernment|n. 政府\ngovernor|n. 州长；总督\ngown|n. 长袍；礼服\ngrab|v. 抓住\ngrace|n. 优雅\ngrade|n. 年级；成绩\ngradual|adj. 逐渐的\ngrain|n. 谷物；颗粒\ngram|n. 克\ngrammar|n. 语法\ngrand|adj. 宏伟的\ngrandchild|n. 孙子/孙女\ngrandfather|n. 祖父\ngrandmother|n. 祖母\ngrant|v./n. 授予；拨款\ngrape|n. 葡萄\ngraph|n. 图表\ngrasp|v./n. 抓住；理解\ngrass|n. 草\ngrateful|adj. 感激的\ngratitude|n. 感激\ngrave|n./adj. 坟墓；严肃的\ngravity|n. 重力\ngreat|adj. 伟大的；极好的\ngreedy|adj. 贪婪的\ngreen|adj./n. 绿色的\ngreet|v. 问候\ngreeting|n. 问候\ngrief|n. 悲伤\ngrill|v./n. 烧烤\ngrin|v./n. 露齿笑\ngrind|v. 磨碎\ngrip|v./n. 紧握\ngroan|v./n. 呻吟\ngrocery|n. 杂货店\ngroom|n./v. 新郎；梳理\nground|n. 地面\ngroup|n. 组；群\ngrow|v. 生长；种植\ngrowth|n. 成长\nguarantee|v./n. 保证\nguard|v./n. 守卫\nguess|v./n. 猜测\nguest|n. 客人\nguidance|n. 指导\nguide|n./v. 导游；指导\nguilt|n. 罪恶感\nguilty|adj. 有罪的\nguitar|n. 吉他\ngulf|n. 海湾\ngum|n. 口香糖；牙龈\ngun|n. 枪\nguy|n. 家伙\ngym|n. 健身房\nhabit|n. 习惯\nhabitat|n. 栖息地\nhail|n./v. 冰雹；欢呼\nhair|n. 头发\nhalf|n./adj. 一半\nhall|n. 大厅\nhalt|v./n. 停止\nham|n. 火腿\nhamburger|n. 汉堡包\nhammer|n./v. 锤子；敲打\nhandful|n. 一把\nhandkerchief|n. 手帕\nhandle|v./n. 处理；把手\nhandsome|adj. 英俊的\nhandy|adj. 方便的\nhang|v. 悬挂\nhappen|v. 发生\nhappiness|n. 幸福\nharbor|n. 港口\nhardly|adv. 几乎不\nhardware|n. 硬件；五金\nharm|n./v. 伤害\nharmony|n. 和谐\nharness|n./v. 利用；马具\nharsh|adj. 严厉的；刺耳的\nharvest|n./v. 收获\nhaste|n. 匆忙\nhat|n. 帽子\nhatch|v. 孵蛋；策划\nhate|v./n. 讨厌\nhatred|n. 仇恨\nhaul|v. 拖拉\nhave|v. 有\nhawk|n. 鹰\nhay|n. 干草\nhazard|n. 危险\nhe|pron. 他\nheadline|n. 标题\nheadquarters|n. 总部\nheal|v. 治愈\nhealth|n. 健康\nhealthy|adj. 健康的\nheap|n. 一堆\nheart|n. 心脏；内心\nheat|n./v. 热量；加热\nheaven|n. 天堂\nheavy|adj. 重的\nheel|n. 脚后跟\nheight|n. 高度\nheir|n. 继承人\nhell|n. 地狱\nhello|int. 你好\nhelmet|n. 头盔\nhelpful|adj. 有帮助的\nhen|n. 母鸡\nhence|adv. 因此\nher|pron. 她；她的\nherb|n. 草药；香草\nherd|n. 兽群\nhere|adv. 在这里\nhero|n. 英雄\nhesitate|v. 犹豫\nhey|int. 嘿\nhi|int. 嗨\nhide|v. 隐藏\nhighway|n. 高速公路\nhike|v./n. 徒步旅行\nhill|n. 小山\nhim|pron. 他\nhint|n./v. 暗示\nhip|n. 臀部\nhire|v. 雇佣；租用\nhis|pron. 他的\nhistorian|n. 历史学家\nhistoric|adj. 历史性的\nhistory|n. 历史\nhit|v./n. 打；击中\nhobby|n. 爱好\nhockey|n. 曲棍球\nhold|v. 握住；举行\nhole|n. 洞\nhollow|adj. 空心的\nholy|adj. 神圣的\nhome|n./adv. 家\nhomework|n. 家庭作业\nhonest|adj. 诚实的\nhoney|n. 蜂蜜\nhonor|n./v. 荣誉\nhook|n./v. 钩子；钩住\nhope|v./n. 希望\nhopeful|adj. 有希望的\nhorizon|n. 地平线\nhorn|n. 角；喇叭\nhorrible|adj. 可怕的\nhorror|n. 恐怖\nhorse|n. 马\nhose|n. 软管\nhost|n./v. 主人；主持\nhostile|adj. 敌对的\nhot|adj. 热的；辣的\nhotel|n. 旅馆\nhousehold|n. 家庭\nhousewife|n. 家庭主妇\nhover|v. 盘旋\nhow|adv. 如何\nhowever|adv./conj. 然而\nhug|v./n. 拥抱\nhuge|adj. 巨大的\nhuman|adj./n. 人类的\nhumble|adj. 谦虚的\nhumid|adj. 潮湿的\nhumor|n. 幽默\nhundred|num. 百\nhunger|n. 饥饿\nhungry|adj. 饥饿的\nhunt|v. 打猎；寻找\nhurry|v./n. 匆忙\nhurt|v. 伤害；疼痛\nhusband|n. 丈夫\nhut|n. 小屋\nhydrogen|n. 氢\nice|n. 冰\nicon|n. 图标；偶像\nidea|n. 想法\nideal|adj./n. 理想的\nidentical|adj. 相同的\nidentify|v. 识别\nidentity|n. 身份\nidle|adj. 空闲的\nif|conj. 如果\nignore|v. 忽视\nill|adj. 生病的\nillegal|adj. 非法的\nillness|n. 疾病\nillustrate|v. 说明；插图\nimage|n. 图像；形象\nimagine|v. 想象\nimmediate|adj. 立即的\nimmense|adj. 巨大的\nimmigrant|n. 移民\nimpact|n./v. 影响；冲击\nimply|v. 暗示\nimport|v./n. 进口\nimportance|n. 重要性\nimpose|v. 强加\nimpossible|adj. 不可能的\nimpress|v. 留下印象\nimpression|n. 印象\nimprove|v. 改善\nin|prep./adv. 在……里面\ninch|n. 英寸\nincident|n. 事件\ninclude|v. 包含\nincome|n. 收入\nincrease|v./n. 增加\nindeed|adv. 的确\nindependent|adj. 独立的\nindex|n. 索引；指数\nindicate|v. 表明\nindividual|adj./n. 个人的；个体\nindoor|adj. 室内的\nindustry|n. 工业；行业\ninevitable|adj. 不可避免的\ninfant|n. 婴儿\ninfect|v. 感染\ninfer|v. 推断\ninfinite|adj. 无限的\ninflation|n. 通货膨胀\ninfluence|n./v. 影响\ninform|v. 通知\ninformation|n. 信息\ningredient|n. 成分；原料\ninhabit|v. 居住于\ninitial|adj. 最初的\ninject|v. 注射\ninjure|v. 伤害\ninjury|n. 伤害\nink|n. 墨水\ninn|n. 小旅馆\ninner|adj. 内部的\ninnocent|adj. 无辜的\ninput|n. 输入\ninquire|v. 询问\ninsect|n. 昆虫\ninsert|v. 插入\ninside|prep./adv. 在里面\ninsist|v. 坚持\ninspect|v. 检查\ninspire|v. 鼓舞\ninstall|v. 安装\ninstance|n. 例子\ninstant|adj./n. 立即的；瞬间\ninstead|adv. 代替\ninstinct|n. 本能\ninstitute|n. 学院；机构\ninstruct|v. 指导\ninstruction|n. 说明；指令\ninstrument|n. 仪器；乐器\ninsult|v./n. 侮辱\ninsurance|n. 保险\ninsure|v. 投保\nintegrate|v. 整合\nintellect|n. 智力\nintelligent|adj. 聪明的\nintend|v. 打算\nintense|adj. 强烈的\nintention|n. 意图\ninteract|v. 互动\ninterest|n./v. 兴趣；利息\ninteresting|adj. 有趣的\ninterfere|v. 干涉\ninterior|n./adj. 内部\ninternal|adj. 内部的\ninternational|adj. 国际的\ninternet|n. 互联网\ninterpret|v. 解释；口译\ninterrupt|v. 打断\ninterval|n. 间隔\ninterview|n./v. 面试；采访\nintimate|adj. 亲密的\ninto|prep. 进入\nintroduce|v. 介绍\ninvade|v. 侵略\ninvent|v. 发明\ninvest|v. 投资\ninvestigate|v. 调查\ninvestment|n. 投资\ninvisible|adj. 看不见的\ninvite|v. 邀请\ninvolve|v. 涉及；包含\niron|n./v. 铁；熨斗\nirony|n. 讽刺\nirrigate|v. 灌溉\nisolate|v. 隔离\nissue|n./v. 问题；发行\nit|pron. 它\nitem|n. 项目；物品\nits|pron. 它的\nitself|pron. 它自己\njam|n./v. 果酱；堵塞\nJanuary|n. 一月\njar|n. 罐子\njaw|n. 下巴\njazz|n. 爵士乐\njealous|adj. 嫉妒的\njeans|n. 牛仔裤\njelly|n. 果冻\njet|n. 喷气式飞机\njewel|n. 宝石\njewelry|n. 珠宝\njoin|v. 加入\njoint|n./adj. 关节；共同的\njoke|n./v. 笑话\njournal|n. 日记；期刊\njournalist|n. 记者\njourney|n. 旅程\njoy|n. 喜悦\njudge|n./v. 法官；判断\njudgment|n. 判断\njuice|n. 果汁\nJuly|n. 七月\njump|v./n. 跳跃\nJune|n. 六月\njungle|n. 丛林\njunior|adj./n. 初级的；年少的\njunk|n. 垃圾\njust|adv./adj. 刚刚；公正的\njustice|n. 正义\njustify|v. 证明……正当\nkeen|adj. 热衷的；敏锐的\nkeep|v. 保持\nkettle|n. 水壶\nkick|v./n. 踢\nkid|n./v. 小孩；开玩笑\nkidnap|v. 绑架\nkill|v. 杀死\nkilogram|n. 千克\nkilometer|n. 千米\nkind|n./adj. 种类；善良的\nking|n. 国王\nkingdom|n. 王国\nkiss|v./n. 吻\nkit|n. 工具箱\nkitchen|n. 厨房\nkite|n. 风筝\nkitten|n. 小猫\nknife|n. 刀\nknit|v. 编织\nknock|v./n. 敲\nknot|n. 结\nknow|v. 知道\nknowledge|n. 知识\nlab|n. 实验室\nlabel|n./v. 标签\nlabor|n. 劳动\nlaboratory|n. 实验室\nlace|n. 蕾丝；鞋带\nlack|n./v. 缺乏\nladder|n. 梯子\nlady|n. 女士\nlamb|n. 羔羊\nlamp|n. 灯\nland|n./v. 陆地；降落\nlandlord|n. 房东；地主\nlandscape|n. 风景\nlane|n. 小巷；车道\nlanguage|n. 语言\nlantern|n. 灯笼\nlap|n. 大腿；一圈\nlaptop|n. 笔记本电脑\nlarge|adj. 大的\nlaser|n. 激光\nlast|adj./v. 最后的；持续\nlate|adj./adv. 晚的\nlately|adv. 最近\nlater|adv. 后来\nlatest|adj. 最新的\nlatter|adj. 后者的\nlaughter|n. 笑声\nlaunch|v./n. 发射；发起\nlaundry|n. 洗衣店；待洗衣物\nlaw|n. 法律\nlawn|n. 草坪\nlay|v. 放置；下蛋\nlayer|n. 层\nlayout|n. 布局\nlazy|adj. 懒惰的\nlead|v./n. 领导；铅\nleader|n. 领导者\nleadership|n. 领导力\nleaf|n. 叶子\nleague|n. 联盟\nleak|v./n. 漏；泄漏\nlean|v./adj. 倾斜；瘦的\nleap|v./n. 跳跃\nlearn|v. 学习\nleast|adj./adv. 最少\nleather|n. 皮革\nleave|v. 离开；留下\nlecture|n./v. 讲座\nleft|adj./n. 左边的\nlegal|adj. 合法的\nlegend|n. 传说\nleisure|n. 休闲\nlemon|n. 柠檬\nlend|v. 借出\nlength|n. 长度\nlens|n. 镜片\nless|adj./adv. 更少的\nlesson|n. 课程；教训\nlet|v. 让\nletter|n. 信；字母\nlevel|n. 水平；等级\nlever|n. 杠杆\nliar|n. 骗子\nliberal|adj. 自由的；慷慨的\nliberty|n. 自由\nlicense|n. 许可证\nlick|v. 舔\nlid|n. 盖子\nlie|v./n. 躺；撒谎\nlife|n. 生活；生命\nlift|v./n. 举起；电梯\nlight|n./adj. 光；轻的\nlightning|n. 闪电\nlike|v./prep. 喜欢；像";
+    const VOCAB_LIST = RAW_VOCAB.split('\n').map(line => {
+      const idx = line.indexOf('|');
+      return { en: line.slice(0, idx), zh: line.slice(idx + 1) };
+    });
+
+    const BG_PALETTES = [
+      ['#e2e8f0', '#cbd5e1'],
+      ['#dbeafe', '#bfdbfe'],
+      ['#fce7f3', '#fbcfe8'],
+      ['#fef3c7', '#fde68a'],
+      ['#dcfce7', '#bbf7d0'],
+      ['#ede9fe', '#ddd6fe']
+    ];
+
+    // ==========================================
+    // Game State
+    // ==========================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const el = {
+      scoreDisplay: document.getElementById('scoreDisplay'),
+      wordEn: document.getElementById('wordEn'),
+      wordZh: document.getElementById('wordZh'),
+      bestDisplay: document.getElementById('bestDisplay'),
+      comboBadge: document.getElementById('comboBadge'),
+      tutorialHint: document.getElementById('tutorialHint'),
+      gameOverModal: document.getElementById('gameOverModal'),
+      finalScore: document.getElementById('finalScore'),
+      finalBest: document.getElementById('finalBest'),
+      finalMaxCombo: document.getElementById('finalMaxCombo'),
+      overEmoji: document.getElementById('overEmoji'),
+      overSubtitle: document.getElementById('overSubtitle'),
+      btnMute: document.getElementById('btnMute'),
+      muteIcon: document.getElementById('muteIcon'),
+      muteText: document.getElementById('muteText'),
+      btnRestartTop: document.getElementById('btnRestartTop'),
+      btnPlayAgain: document.getElementById('btnPlayAgain')
+    };
+
+    let bestScore = 0;
+    try {
+      bestScore = parseInt(localStorage.getItem('tyt_best_v1') || '0', 10) || 0;
+    } catch (e) {}
+    el.bestDisplay.textContent = bestScore;
+
+    const G = {
+      w: 800,
+      h: 600,
+      scale: 1,
+      state: 'IDLE', // IDLE | CHARGING | JUMPING | FALLING | GAMEOVER
+      score: 0,
+      combo: 0,
+      maxCombo: 0,
+      hasJumpedOnce: false,
+      platforms: [],
+      currentIdx: 0,
+      wordCursor: 0,
+      roundWords: [],
+      nextDir: 'x', // 'x' (+X) or 'z' (-Z)
+      player: {
+        x: 0,
+        y: 0,
+        z: 0,
+        startX: 0,
+        startZ: 0,
+        targetX: 0,
+        targetZ: 0,
+        squash: 1, // < 1 when compressed
+        rot: 0,
+        jumpProgress: 0,
+        jumpDuration: 0.42,
+        jumpHeight: 110,
+        fallVy: 0,
+        fallTilt: 0,
+        fallDirX: 0,
+        fallDirZ: 0
+      },
+      chargePower: 0,
+      maxCharge: 1.35, // seconds
+      camX: 0,
+      camZ: 0,
+      targetCamX: 0,
+      targetCamZ: 0,
+      particles: [],
+      ripples: [],
+      floatingTexts: [],
+      bonusTimer: 0,
+      bonusTargetIdx: -1,
+      lastTime: 0,
+      rafId: null
+    };
+
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.parentElement.getBoundingClientRect();
+      G.w = rect.width;
+      G.h = rect.height;
+      canvas.width = Math.floor(G.w * dpr);
+      canvas.height = Math.floor(G.h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // Responsive scale so both mobile portrait and desktop look great
+      G.scale = Math.max(0.65, Math.min(1.25, Math.min(G.w, G.h) / 560));
+      draw();
+    }
+
+    function spawnPlatform() {
+      const prev = G.platforms[G.platforms.length - 1];
+      const dir = Math.random() < 0.5 ? 'x' : 'z';
+      G.nextDir = dir;
+
+      const minGap = 95;
+      const maxGap = 215;
+      const dist = minGap + Math.random() * (maxGap - minGap);
+
+      // Shrink platform slightly as score increases, with a fair floor
+      const difficulty = Math.min(G.score / 80, 1);
+      const size = Math.round((96 - difficulty * 24) + (Math.random() * 12 - 6));
+      const half = Math.max(32, Math.min(54, size / 2));
+      const pool = G.roundWords.length ? G.roundWords : VOCAB_LIST;
+      const word = pool[G.wordCursor % pool.length];
+      G.wordCursor++;
+
+      const isCylinder = Math.random() < 0.28;
+      let special = null;
+      if (G.platforms.length > 2 && Math.random() < 0.16) {
+        const specials = [
+          { type: 'music', label: '🎵 +10', bonus: 10 },
+          { type: 'cube', label: '🎲 +8', bonus: 8 },
+          { type: 'shop', label: '🏪 +12', bonus: 12 }
+        ];
+        special = specials[Math.floor(Math.random() * specials.length)];
+      }
+
+      const palette = PLATFORM_PALETTES[Math.floor(Math.random() * PLATFORM_PALETTES.length)];
+      const p = {
+        x: dir === 'x' ? prev.x + dist : prev.x,
+        z: dir === 'z' ? prev.z - dist : prev.z,
+        half,
+        height: 44,
+        isCylinder,
+        palette,
+        word,
+        special,
+        bonusClaimed: false,
+        depress: 0,
+        spawnAnim: 0
+      };
+      G.platforms.push(p);
+      if (G.platforms.length > 10) {
+        G.platforms.shift();
+        G.currentIdx--;
+      }
+    }
+
+    function initGame() {
+      G.state = 'IDLE';
+      G.score = 0;
+      G.combo = 0;
+      G.maxCombo = 0;
+      G.chargePower = 0;
+      G.particles = [];
+      G.ripples = [];
+      G.floatingTexts = [];
+      G.bonusTimer = 0;
+      G.bonusTargetIdx = -1;
+
+      G.roundWords = [...VOCAB_LIST];
+      for (let i = G.roundWords.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [G.roundWords[i], G.roundWords[j]] = [G.roundWords[j], G.roundWords[i]];
+      }
+      G.wordCursor = 0;
+      const firstWord = G.roundWords[G.wordCursor % G.roundWords.length];
+      G.wordCursor++;
+      G.platforms = [
+        {
+          x: 0,
+          z: 0,
+          half: 50,
+          height: 44,
+          isCylinder: false,
+          palette: PLATFORM_PALETTES[0],
+          word: firstWord,
+          special: null,
+          bonusClaimed: false,
+          depress: 0,
+          spawnAnim: 1
+        }
+      ];
+      G.currentIdx = 0;
+      updateWordBanner(firstWord);
+      spawnPlatform();
+
+      G.player = {
+        x: 0,
+        y: 0,
+        z: 0,
+        startX: 0,
+        startZ: 0,
+        targetX: 0,
+        targetZ: 0,
+        squash: 1,
+        rot: 0,
+        jumpProgress: 0,
+        jumpDuration: 0.42,
+        jumpHeight: 110,
+        fallVy: 0,
+        fallTilt: 0,
+        fallDirX: 0,
+        fallDirZ: 0
+      };
+
+      updateCameraTarget();
+      G.camX = G.targetCamX;
+      G.camZ = G.targetCamZ;
+
+      el.scoreDisplay.textContent = '0';
+      el.comboBadge.classList.add('hidden');
+      el.gameOverModal.classList.add('hidden');
+      if (!G.hasJumpedOnce) {
+        el.tutorialHint.style.opacity = '1';
+      }
+    }
+
+    function updateCameraTarget() {
+      const cur = G.platforms[G.currentIdx];
+      const nxt = G.platforms[G.currentIdx + 1];
+      if (cur && nxt) {
+        G.targetCamX = (cur.x + nxt.x) * 0.5;
+        G.targetCamZ = (cur.z + nxt.z) * 0.5;
+      } else if (cur) {
+        G.targetCamX = cur.x;
+        G.targetCamZ = cur.z;
+      }
+    }
+
+    function addFloatingText(wx, wy, wz, text, color = '#1e293b') {
+      G.floatingTexts.push({ x: wx, y: wy, z: wz, text, color, life: 1.0 });
+    }
+
+    function addParticles(wx, wy, wz, color, count = 12) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 30 + Math.random() * 80;
+        G.particles.push({
+          x: wx,
+          y: wy,
+          z: wz,
+          vx: Math.cos(ang) * spd,
+          vy: 60 + Math.random() * 110,
+          vz: Math.sin(ang) * spd,
+          size: 3 + Math.random() * 4,
+          color,
+          life: 1.0
+        });
+      }
+    }
+
+    function addRipple(wx, wz, color = '#f59e0b') {
+      G.ripples.push({ x: wx, z: wz, radius: 6, maxRadius: 48, color, life: 1.0 });
+    }
+
+    // ==========================================
+    // Input Handling (Pointer + Keyboard)
+    // ==========================================
+    function beginCharge() {
+      if (G.state !== 'IDLE') return;
+      G.state = 'CHARGING';
+      G.chargePower = 0;
+      G.bonusTimer = 0;
+      G.bonusTargetIdx = -1;
+      AudioSys.unlockSpeech();
+      AudioSys.startCharge();
+      if (!G.hasJumpedOnce) {
+        G.hasJumpedOnce = true;
+        el.tutorialHint.style.opacity = '0';
+      }
+    }
+
+    function releaseJump() {
+      if (G.state !== 'CHARGING') return;
+      AudioSys.stopCharge();
+
+      // Calculate jump distance from chargePower
+      const minDist = 28;
+      const maxDist = 290;
+      const ratio = Math.min(G.chargePower / G.maxCharge, 1);
+      const jumpDist = minDist + ratio * (maxDist - minDist);
+
+      const cur = G.platforms[G.currentIdx];
+      const nxt = G.platforms[G.currentIdx + 1];
+      // Jump direction vector toward next platform's axis
+      const dx = nxt.x - cur.x;
+      const dz = nxt.z - cur.z;
+      const len = Math.hypot(dx, dz) || 1;
+      const ux = dx / len;
+      const uz = dz / len;
+
+      G.player.startX = G.player.x;
+      G.player.startZ = G.player.z;
+      G.player.targetX = G.player.x + ux * jumpDist;
+      G.player.targetZ = G.player.z + uz * jumpDist;
+      G.player.jumpProgress = 0;
+      G.player.rot = 0;
+      G.player.squash = 1.18;
+      G.state = 'JUMPING';
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      beginCharge();
+    });
+    window.addEventListener('pointerup', () => releaseJump());
+    window.addEventListener('pointercancel', () => releaseJump());
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.code === 'ArrowUp') {
+        if (e.repeat) return;
+        e.preventDefault();
+        if (G.state === 'GAMEOVER') {
+          initGame();
+        } else {
+          beginCharge();
+        }
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space' || e.code === 'ArrowUp') {
+        e.preventDefault();
+        releaseJump();
+      }
+    });
+
+    el.btnMute.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const m = AudioSys.toggleMute();
+      el.muteIcon.textContent = m ? '🔇' : '🔊';
+      el.muteText.textContent = m ? '已静音' : '音效开';
+    });
+
+    el.btnRestartTop.addEventListener('click', (e) => {
+      e.stopPropagation();
+      initGame();
+    });
+
+    el.btnPlayAgain.addEventListener('click', () => initGame());
+    document.getElementById('wordBanner').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const curText = el.wordEn.textContent;
+      if (curText) AudioSys.speakWord(curText, true);
+    });
+
+    // ==========================================
+    // Landing & Physics Update
+    // ==========================================
+    function checkLanding() {
+      const px = G.player.x;
+      const pz = G.player.z;
+
+      // Check current platform and next platform
+      const candidates = [G.currentIdx + 1, G.currentIdx];
+      let landedIdx = -1;
+      let distFromCenter = Infinity;
+
+      for (const idx of candidates) {
+        const p = G.platforms[idx];
+        if (!p) continue;
+        if (p.isCylinder) {
+          const d = Math.hypot(px - p.x, pz - p.z);
+          if (d <= p.half + 4) {
+            landedIdx = idx;
+            distFromCenter = d;
+            break;
+          }
+        } else {
+          if (Math.abs(px - p.x) <= p.half + 4 && Math.abs(pz - p.z) <= p.half + 4) {
+            landedIdx = idx;
+            distFromCenter = Math.hypot(px - p.x, pz - p.z);
+            break;
+          }
+        }
+      }
+
+      if (landedIdx === -1) {
+        // Missed!
+        G.state = 'FALLING';
+        G.player.fallVy = 0;
+        const nxt = G.platforms[G.currentIdx + 1];
+        const cur = G.platforms[G.currentIdx];
+        const dx = nxt.x - cur.x;
+        const dz = nxt.z - cur.z;
+        const l = Math.hypot(dx, dz) || 1;
+        G.player.fallDirX = dx / l;
+        G.player.fallDirZ = dz / l;
+        AudioSys.fall();
+        return;
+      }
+
+      // Landed safely
+      G.state = 'IDLE';
+      G.player.y = 0;
+      G.player.squash = 0.72;
+      G.platforms[landedIdx].depress = 7;
+
+      if (landedIdx === G.currentIdx + 1) {
+        G.currentIdx = landedIdx;
+        const landedPlat = G.platforms[landedIdx];
+        if (landedPlat.word) {
+          updateWordBanner(landedPlat.word);
+          AudioSys.speakWord(landedPlat.word.en);
+        }
+
+        if (distFromCenter <= 11) {
+          G.combo++;
+          if (G.combo > G.maxCombo) G.maxCombo = G.combo;
+          const pts = G.combo * 2;
+          G.score += pts;
+          AudioSys.landCenter(G.combo);
+          addRipple(px, pz, '#f59e0b');
+          addParticles(px, 2, pz, '#fbbf24', 14);
+          addFloatingText(px, 48, pz, `精准 +${pts}`, '#d97706');
+        } else {
+          G.combo = 0;
+          G.score += 1;
+          AudioSys.landNormal();
+          addParticles(px, 2, pz, '#94a3b8', 7);
+          addFloatingText(px, 44, pz, '+1', '#1e293b');
+        }
+
+        // Special platform bonus timer
+        if (landedPlat.special && !landedPlat.bonusClaimed) {
+          G.bonusTargetIdx = landedIdx;
+          G.bonusTimer = 0.85;
+        }
+
+        updateScoreUI();
+        spawnPlatform();
+        updateCameraTarget();
+      } else {
+        // Landed back on same platform
+        G.combo = 0;
+        AudioSys.landNormal();
+        updateScoreUI();
+      }
+    }
+
+    function updateWordBanner(word) {
+      if (!word) return;
+      el.wordEn.textContent = word.en;
+      el.wordZh.textContent = word.zh;
+    }
+
+    function updateScoreUI() {
+      el.scoreDisplay.textContent = G.score;
+      if (G.score > bestScore) {
+        bestScore = G.score;
+        el.bestDisplay.textContent = bestScore;
+        try { localStorage.setItem('tyt_best_v1', String(bestScore)); } catch (e) {}
+      }
+      if (G.combo >= 2) {
+        el.comboBadge.textContent = `连击 ×${G.combo}`;
+        el.comboBadge.classList.remove('hidden');
+      } else {
+        el.comboBadge.classList.add('hidden');
+      }
+    }
+
+    function triggerGameOver() {
+      G.state = 'GAMEOVER';
+      el.finalScore.textContent = G.score;
+      el.finalBest.textContent = bestScore;
+      el.finalMaxCombo.textContent = G.maxCombo;
+
+      if (G.score >= bestScore && G.score > 0) {
+        el.overEmoji.textContent = '🏆';
+        el.overSubtitle.textContent = '太棒了，刷新历史最高纪录！';
+      } else if (G.score >= 20) {
+        el.overEmoji.textContent = '👏';
+        el.overSubtitle.textContent = '手感不错，继续冲击更高分！';
+      } else {
+        el.overEmoji.textContent = '🎯';
+        el.overSubtitle.textContent = '差一点点就跳到了，再来一次！';
+      }
+      el.gameOverModal.classList.remove('hidden');
+    }
+
+    function update(dt) {
+      // Smooth camera
+      G.camX += (G.targetCamX - G.camX) * Math.min(1, dt * 6);
+      G.camZ += (G.targetCamZ - G.camZ) * Math.min(1, dt * 6);
+
+      // Platform animations
+      for (const p of G.platforms) {
+        if (p.spawnAnim < 1) p.spawnAnim = Math.min(1, p.spawnAnim + dt * 5);
+        if (p.depress > 0) p.depress = Math.max(0, p.depress - dt * 28);
+      }
+
+      // Recover player squash
+      if (G.state === 'IDLE') {
+        G.player.squash += (1 - G.player.squash) * Math.min(1, dt * 12);
+      }
+
+      // Special platform stay bonus
+      if (G.state === 'IDLE' && G.bonusTargetIdx === G.currentIdx && G.bonusTimer > 0) {
+        G.bonusTimer -= dt;
+        if (G.bonusTimer <= 0) {
+          const p = G.platforms[G.currentIdx];
+          if (p && p.special && !p.bonusClaimed) {
+            p.bonusClaimed = true;
+            G.score += p.special.bonus;
+            AudioSys.bonus();
+            addFloatingText(G.player.x, 62, G.player.z, p.special.label, '#059669');
+            addParticles(G.player.x, 10, G.player.z, '#10b981', 18);
+            updateScoreUI();
+          }
+        }
+      }
+
+      // Charging
+      if (G.state === 'CHARGING') {
+        G.chargePower = Math.min(G.maxCharge, G.chargePower + dt);
+        const ratio = G.chargePower / G.maxCharge;
+        G.player.squash = 1 - ratio * 0.36;
+        if (G.platforms[G.currentIdx]) {
+          G.platforms[G.currentIdx].depress = ratio * 10;
+        }
+        if (Math.random() < 0.35) {
+          addParticles(G.player.x, 2, G.player.z, '#f59e0b', 1);
+        }
+      }
+
+      // Jumping
+      if (G.state === 'JUMPING') {
+        G.player.jumpProgress += dt / G.player.jumpDuration;
+        const t = Math.min(1, G.player.jumpProgress);
+        G.player.x = G.player.startX + (G.player.targetX - G.player.startX) * t;
+        G.player.z = G.player.startZ + (G.player.targetZ - G.player.startZ) * t;
+        G.player.y = 4 * G.player.jumpHeight * t * (1 - t);
+        G.player.rot = t * Math.PI * 2;
+        G.player.squash = 1 + Math.sin(t * Math.PI) * 0.12;
+
+        if (t >= 1) {
+          G.player.rot = 0;
+          checkLanding();
+        }
+      }
+
+      // Falling
+      if (G.state === 'FALLING') {
+        G.player.fallVy -= 980 * dt;
+        G.player.y += G.player.fallVy * dt;
+        G.player.x += G.player.fallDirX * 35 * dt;
+        G.player.z += G.player.fallDirZ * 35 * dt;
+        G.player.fallTilt += dt * 4;
+        if (G.player.y < -220) {
+          triggerGameOver();
+        }
+      }
+
+      // Particles
+      for (let i = G.particles.length - 1; i >= 0; i--) {
+        const pt = G.particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.z += pt.vz * dt;
+        pt.vy -= 360 * dt;
+        pt.life -= dt * 1.6;
+        if (pt.life <= 0) G.particles.splice(i, 1);
+      }
+
+      // Ripples
+      for (let i = G.ripples.length - 1; i >= 0; i--) {
+        const rp = G.ripples[i];
+        rp.radius += (rp.maxRadius - rp.radius) * Math.min(1, dt * 6);
+        rp.life -= dt * 1.5;
+        if (rp.life <= 0) G.ripples.splice(i, 1);
+      }
+
+      // Floating texts
+      for (let i = G.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = G.floatingTexts[i];
+        ft.y += 38 * dt;
+        ft.life -= dt * 1.1;
+        if (ft.life <= 0) G.floatingTexts.splice(i, 1);
+      }
+    }
+
+    // ==========================================
+    // Drawing
+    // ==========================================
+    function drawBoxPlatform(p, cx, cy) {
+      const s = G.scale;
+      const bounceY = (1 - p.spawnAnim) * 45 - p.depress;
+      const h = p.half;
+      const d = p.height;
+
+      // Shadow
+      const sh = isoProject(p.x + 8, -d + 1, p.z + 8, G.camX, G.camZ, cx, cy, s);
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
+      ctx.beginPath();
+      ctx.ellipse(sh.x, sh.y, h * 1.15 * s, h * 0.65 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      const topY = bounceY;
+      const botY = bounceY - d;
+
+      const t0 = isoProject(p.x - h, topY, p.z - h, G.camX, G.camZ, cx, cy, s);
+      const t1 = isoProject(p.x + h, topY, p.z - h, G.camX, G.camZ, cx, cy, s);
+      const t2 = isoProject(p.x + h, topY, p.z + h, G.camX, G.camZ, cx, cy, s);
+      const t3 = isoProject(p.x - h, topY, p.z + h, G.camX, G.camZ, cx, cy, s);
+
+      const b1 = isoProject(p.x + h, botY, p.z - h, G.camX, G.camZ, cx, cy, s);
+      const b2 = isoProject(p.x + h, botY, p.z + h, G.camX, G.camZ, cx, cy, s);
+      const b3 = isoProject(p.x - h, botY, p.z + h, G.camX, G.camZ, cx, cy, s);
+
+      // Left visible face (z = +h)
+      ctx.fillStyle = p.palette.left;
+      ctx.beginPath();
+      ctx.moveTo(t3.x, t3.y);
+      ctx.lineTo(t2.x, t2.y);
+      ctx.lineTo(b2.x, b2.y);
+      ctx.lineTo(b3.x, b3.y);
+      ctx.closePath();
+      ctx.fill();
+
+      // Right visible face (x = +h)
+      ctx.fillStyle = p.palette.right;
+      ctx.beginPath();
+      ctx.moveTo(t2.x, t2.y);
+      ctx.lineTo(t1.x, t1.y);
+      ctx.lineTo(b1.x, b1.y);
+      ctx.lineTo(b2.x, b2.y);
+      ctx.closePath();
+      ctx.fill();
+
+      // Top face
+      ctx.fillStyle = p.palette.top;
+      ctx.beginPath();
+      ctx.moveTo(t0.x, t0.y);
+      ctx.lineTo(t1.x, t1.y);
+      ctx.lineTo(t2.x, t2.y);
+      ctx.lineTo(t3.x, t3.y);
+      ctx.closePath();
+      ctx.fill();
+
+      // Center target dot
+      const center = isoProject(p.x, topY, p.z, G.camX, G.camZ, cx, cy, s);
+      ctx.fillStyle = p.palette.accent;
+      ctx.globalAlpha = 0.2;
+      ctx.beginPath();
+      ctx.ellipse(center.x, center.y, 7 * s, 4 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      drawPlatformWord(p, center.x, center.y, s);
+    }
+
+    function drawCylinderPlatform(p, cx, cy) {
+      const s = G.scale;
+      const bounceY = (1 - p.spawnAnim) * 45 - p.depress;
+      const rx = p.half * 1.15 * s;
+      const ry = p.half * 0.65 * s;
+
+      const topC = isoProject(p.x, bounceY, p.z, G.camX, G.camZ, cx, cy, s);
+      const botC = isoProject(p.x, bounceY - p.height, p.z, G.camX, G.camZ, cx, cy, s);
+
+      // Shadow
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
+      ctx.beginPath();
+      ctx.ellipse(botC.x + 8 * s, botC.y + 4 * s, rx * 1.05, ry * 1.05, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Body
+      const grad = ctx.createLinearGradient(topC.x - rx, topC.y, topC.x + rx, topC.y);
+      grad.addColorStop(0, p.palette.left);
+      grad.addColorStop(0.55, p.palette.right);
+      grad.addColorStop(1, p.palette.left);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(topC.x - rx, topC.y);
+      ctx.lineTo(botC.x - rx, botC.y);
+      ctx.ellipse(botC.x, botC.y, rx, ry, 0, Math.PI, 0, true);
+      ctx.lineTo(topC.x + rx, topC.y);
+      ctx.closePath();
+      ctx.fill();
+
+      // Top ellipse
+      ctx.fillStyle = p.palette.top;
+      ctx.beginPath();
+      ctx.ellipse(topC.x, topC.y, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Center bullseye
+      ctx.fillStyle = p.palette.accent;
+      ctx.globalAlpha = 0.2;
+      ctx.beginPath();
+      ctx.ellipse(topC.x, topC.y, 7 * s, 4 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      drawPlatformWord(p, topC.x, topC.y, s);
+    }
+
+    function drawPlatformWord(p, cx, cy, s) {
+      if (!p.word) return;
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const maxW = p.half * 1.45 * s;
+      const en = p.word.en;
+      const fontSize = Math.max(9, Math.round((en.length > 13 ? 10 : 12) * s));
+      ctx.font = `800 ${fontSize}px Inter, -apple-system, sans-serif`;
+
+      // Split into 2 lines if wider than maxW and has spaces
+      const lines = [];
+      if (ctx.measureText(en).width > maxW && en.includes(' ')) {
+        const words = en.split(' ');
+        const mid = Math.ceil(words.length / 2);
+        lines.push(words.slice(0, mid).join(' '));
+        lines.push(words.slice(mid).join(' '));
+      } else {
+        lines.push(en);
+      }
+
+      const lineH = fontSize * 1.15;
+      const startY = cy - ((lines.length - 1) * lineH) / 2 + (p.special && !p.bonusClaimed ? 5 * s : 0);
+
+      ctx.fillStyle = '#0f172a';
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, cx, startY + idx * lineH);
+      });
+
+      if (p.special && !p.bonusClaimed) {
+        ctx.font = `bold ${Math.round(11 * s)}px Inter, sans-serif`;
+        ctx.fillText(p.special.type === 'music' ? '🎵' : (p.special.type === 'cube' ? '🎲' : '🏪'), cx, startY - lineH * 1.05);
+      }
+      ctx.restore();
+    }
+
+    function drawPlayer(cx, cy) {
+      const s = G.scale;
+      const p = G.player;
+      const curPlat = G.platforms[G.currentIdx];
+      const depressOffset = (G.state === 'CHARGING' || G.state === 'IDLE') && curPlat ? -curPlat.depress : 0;
+
+      // Ground shadow
+      const shPos = isoProject(p.x, Math.max(0, depressOffset), p.z, G.camX, G.camZ, cx, cy, s);
+      const shadowScale = Math.max(0.35, 1 - p.y / 220);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(shPos.x, shPos.y, 13 * s * shadowScale, 7 * s * shadowScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Character position
+      const pos = isoProject(p.x, p.y + depressOffset, p.z, G.camX, G.camZ, cx, cy, s);
+
+      ctx.save();
+      ctx.translate(pos.x, pos.y);
+      if (G.state === 'JUMPING') {
+        ctx.translate(0, -18 * s);
+        ctx.rotate(p.rot);
+        ctx.translate(0, 18 * s);
+      } else if (G.state === 'FALLING') {
+        ctx.rotate(p.fallTilt);
+      }
+
+      const sq = p.squash;
+      const invSq = 1 / Math.sqrt(sq);
+      ctx.scale(invSq * s, sq * s);
+
+      // Chess-piece body
+      const bodyGrad = ctx.createLinearGradient(-12, -36, 12, 0);
+      bodyGrad.addColorStop(0, '#334155');
+      bodyGrad.addColorStop(0.5, '#1e293b');
+      bodyGrad.addColorStop(1, '#0f172a');
+
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.moveTo(-12, 0);
+      ctx.bezierCurveTo(-11, -14, -6, -24, -5, -30);
+      ctx.lineTo(5, -30);
+      ctx.bezierCurveTo(6, -24, 11, -14, 12, 0);
+      ctx.ellipse(0, 0, 12, 5, 0, 0, Math.PI);
+      ctx.closePath();
+      ctx.fill();
+
+      // Head
+      const headGrad = ctx.createRadialGradient(-3, -40, 2, 0, -38, 10);
+      headGrad.addColorStop(0, '#64748b');
+      headGrad.addColorStop(0.5, '#1e293b');
+      headGrad.addColorStop(1, '#0f172a');
+      ctx.fillStyle = headGrad;
+      ctx.beginPath();
+      ctx.arc(0, -38, 9.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Highlight dot
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.beginPath();
+      ctx.arc(-3, -41, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function draw() {
+      const cx = G.w * 0.5;
+      const cy = G.h * 0.58;
+
+      // Dynamic background gradient based on score
+      const bgIdx = Math.floor(G.score / 25) % BG_PALETTES.length;
+      const [c1, c2] = BG_PALETTES[bgIdx];
+      const bg = ctx.createLinearGradient(0, 0, 0, G.h);
+      bg.addColorStop(0, c1);
+      bg.addColorStop(1, c2);
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, G.w, G.h);
+
+      // Sort platforms back-to-front by isometric depth (x + z)
+      const sortedPlats = [...G.platforms].sort((a, b) => (a.x + a.z) - (b.x + b.z));
+
+      // If falling behind current platform, draw player before platforms in front
+      let playerDrawn = false;
+      const playerDepth = G.player.x + G.player.z;
+
+      for (const p of sortedPlats) {
+        const pDepth = p.x + p.z;
+        if (!playerDrawn && G.state === 'FALLING' && G.player.y < -10 && playerDepth < pDepth) {
+          drawPlayer(cx, cy);
+          playerDrawn = true;
+        }
+        if (p.isCylinder) drawCylinderPlatform(p, cx, cy);
+        else drawBoxPlatform(p, cx, cy);
+      }
+
+      // Ripples
+      for (const rp of G.ripples) {
+        const pos = isoProject(rp.x, 1, rp.z, G.camX, G.camZ, cx, cy, G.scale);
+        ctx.save();
+        ctx.strokeStyle = rp.color;
+        ctx.globalAlpha = Math.max(0, rp.life);
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(pos.x, pos.y, rp.radius * G.scale, rp.radius * 0.55 * G.scale, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (!playerDrawn) {
+        drawPlayer(cx, cy);
+      }
+
+      // Particles
+      for (const pt of G.particles) {
+        const pos = isoProject(pt.x, pt.y, pt.z, G.camX, G.camZ, cx, cy, G.scale);
+        ctx.save();
+        ctx.fillStyle = pt.color;
+        ctx.globalAlpha = Math.max(0, pt.life);
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, pt.size * G.scale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Floating texts
+      for (const ft of G.floatingTexts) {
+        const pos = isoProject(ft.x, ft.y, ft.z, G.camX, G.camZ, cx, cy, G.scale);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.life);
+        ctx.font = `900 ${Math.round(18 * G.scale)}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, pos.x, pos.y);
+        ctx.restore();
+      }
+    }
+
+    function loop(ts) {
+      if (!G.lastTime) G.lastTime = ts;
+      const dt = Math.min(0.05, (ts - G.lastTime) / 1000);
+      G.lastTime = ts;
+
+      update(dt);
+      draw();
+      G.rafId = requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('load', () => {
+      initGame();
+      resizeCanvas();
+      if (G.rafId) cancelAnimationFrame(G.rafId);
+      G.rafId = requestAnimationFrame(loop);
+    });
+  </script>
+</body>
+</html>
